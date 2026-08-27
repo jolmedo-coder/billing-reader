@@ -1,0 +1,168 @@
+# Billing Reader — Manual de usuario
+
+Esta guía explica cómo usar Billing Reader para extraer transferencias
+bancarias de PDF de capturas SMS y compararlas con un estado de cuenta.
+
+Las instrucciones de compilación y los detalles técnicos están en
+[README.md](../README.md) (en inglés).
+
+## Qué hace la aplicación
+
+Billing Reader lee dos tipos de PDF:
+
+1. **PDF de transferencias** — fotos o capturas de mensajes SMS de Banco
+   Metropolitano. La aplicación aplica OCR a cada página y extrae los
+   datos de cada transferencia (fecha, monto, número de transacción,
+   cuenta, etc.).
+2. **Estado de cuenta** — el estado emitido por el banco. La aplicación
+   lee la capa de texto (sin OCR) y extrae el código de referencia, la
+   fecha VENCTO cuando existe, y el monto.
+
+Después compara **uno o más PDF de transferencias** contra **un solo
+archivo de Estado de cuenta**, usando el código de transacción
+(`Nro. Transaccion` frente a `Referencia`).
+
+## Cómo iniciar la aplicación
+
+Compilar y ejecutar:
+
+```bash
+go build -o billing-reader ./cmd/billing-reader
+./billing-reader
+```
+
+Hacen falta Tesseract (con datos en español) y poppler-utils (`pdftoppm`
+y `pdftotext`). Consulte el README si el análisis falla por una
+herramienta que falta.
+
+## Seleccionar archivos de transferencias
+
+Puede trabajar con varios PDF de transferencias a la vez. El diálogo de
+archivo abre un solo archivo por clic (el mismo control que el Estado
+de cuenta).
+
+1. Pulse **Add Transfers PDF...** y elija un archivo `.pdf`. Puede ver
+   los archivos de la carpeta y escoger el que quiera.
+2. Si aún no hay ninguno seleccionado, se añade enseguida.
+3. Para añadir otro, pulse **Add Transfers PDF...** otra vez. Si ya hay
+   archivos seleccionados, elija:
+   - **Append** — conservar la lista actual y añadir este archivo.
+   - **Replace all** — descartar la lista actual y dejar solo este archivo.
+   - **Cancel** — no cambiar la lista.
+
+La barra de estado muestra cuántos archivos de transferencias hay, no
+sus nombres. El mismo archivo no se puede añadir dos veces.
+
+### Descartar archivos de transferencias
+
+Pulse **Manage Transfers...**:
+
+- Marque uno o más archivos y pulse **Remove selected**.
+- Pulse **Remove all** para quitar todos los PDF de transferencias.
+- Pulse **Close** para no cambiar la lista.
+
+Después de **Append**, pulse **Scan** para aplicar OCR solo a los
+archivos nuevos. Después de **Remove selected**, la tabla se actualiza
+enseguida (no hace falta Scan).
+
+## Seleccionar el Estado de cuenta
+
+Solo puede cargarse **un** estado de cuenta a la vez. La comparación
+siempre es transferencias contra ese único archivo.
+
+1. Pulse **Add/Replace Estado de Cuenta...** y elija un archivo `.pdf`.
+2. Si no hay ninguno cargado, pasa a ser el estado actual.
+3. Si ya hay uno, confirme **Replace** para sustituirlo. No se puede
+   añadir un segundo estado.
+
+Pulse **Discard Estado de Cuenta** para quitar el estado sin tocar la
+lista de transferencias.
+
+En cuanto seleccione un estado, aparece un resumen en la misma fila que
+los botones de acción: **Fecha de emisión**, **Cuenta**, **Rango de
+fecha solicitado**, **Saldo anterior** (primera página), más **Saldo
+contable** y **Saldo disponible** (última página). Si sustituye el
+archivo, el resumen se actualiza; si lo descarta, se borra.
+
+## Analizar (Scan)
+
+**Scan** permanece deshabilitado hasta que haya al menos un PDF de
+transferencias **y** un Estado de cuenta.
+
+Pulse **Scan**. La aplicación:
+
+1. Renderiza y aplica OCR a cada PDF de transferencias que aún no está
+   en memoria. Los archivos ya analizados se reutilizan; solo se
+   procesan los recién añadidos.
+2. Extrae las filas del Estado de cuenta.
+3. Empareja transferencias y filas del estado por código de transacción.
+
+Si pulsa **Scan** otra vez y la lista de transferencias y el Estado de
+cuenta no han cambiado, un mensaje indica que no hay nada que hacer:
+ese análisis y esa comparación ya se hicieron.
+
+Si quita un PDF de transferencias, sus filas salen de la tabla enseguida
+y no se vuelve a aplicar OCR a los archivos que quedan.
+
+El progreso aparece en la barra de estado cuando hay PDF nuevos que
+OCR. Un PDF de fotos grande puede tardar un minuto o más.
+
+## Leer la tabla de resultados
+
+La tabla muestra **solo las transferencias de los PDF de
+transferencias**. Las columnas son Date, Phone, Account, Amount,
+Transaction ID, Source PDF, **PageTr** (página en el PDF de
+transferencias) y **PageEC** (página en el Estado de cuenta si hubo
+coincidencia; vacía si no).
+
+La columna Source PDF muestra el nombre del archivo. Pase el ratón por
+encima para ver la ruta completa; al salir, el globo desaparece.
+
+- Las filas en **verde y negrita** aparecen también en el Estado de
+  cuenta (mismo código de transacción).
+- Las filas normales **no** aparecen en el estado.
+
+Las filas que existen solo en el Estado de cuenta (y no en ningún PDF
+de transferencias) **no se muestran**.
+
+Los números de transacción duplicados por capturas superpuestas se
+eliminan automáticamente; se conserva la primera aparición.
+
+## Exportar
+
+Tras un análisis, elija una categoría y pulse **Export CSV...** o
+**Export XLSX...**:
+
+| Categoría | Qué obtiene |
+| --- | --- |
+| **Matched (in both files)** | Transferencias que también aparecen en el Estado de cuenta |
+| **Transfers only (not in Estado de Cuenta)** | Transferencias que no aparecen en el estado |
+
+No hay exportación de filas que existen solo en el estado.
+
+Elija la ruta en el diálogo de guardar. Los nombres por defecto son
+`matched.csv` / `matched.xlsx` y `transfers_only.csv` /
+`transfers_only.xlsx`.
+
+## Flujo de trabajo habitual
+
+1. Añada uno o más PDF de transferencias (añadir o sustituir según
+   convenga).
+2. Añada un archivo de Estado de cuenta.
+3. Pulse **Scan**.
+4. Revise las filas verdes (coinciden) frente a las normales (solo en
+   transferencias).
+5. Exporte el conjunto que necesite.
+6. Para comparar otro día: sustituya el estado **o** sustituya/descarte
+   PDF de transferencias, y pulse **Scan** otra vez.
+
+## Limitaciones
+
+- El OCR puede leer mal caracteres en fotos de mala calidad (reflejos,
+  grietas, desenfoque), sobre todo en los números de transacción. Un
+  código mal leído no coincidirá con el estado aunque sea la misma
+  transferencia.
+- La coincidencia usa solo el código de transacción, no el monto. Los
+  montos del estado pueden ir netos de comisión bancaria.
+- Añadir PDF de transferencias no agrega sus filas hasta que pulse
+  **Scan**. Quitar archivos actualiza la tabla enseguida.

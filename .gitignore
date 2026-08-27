@@ -1,0 +1,39 @@
+# Built app (Linux binary and Windows build)
+/billing-reader
+/billing-reader.exe
+
+# Sample / working PDFs (bank statements and SMS screenshots)
+/PDFs/
+
+# Exports from the app
+*.csv
+*.xlsx
+
+# Go build and test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.o
+coverage.*
+*.coverprofile
+go.work
+go.work.sum
+vendor/
+
+# Fyne packaging
+fyne-cross/
+dist/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
+*.code-workspace
