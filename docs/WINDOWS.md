@@ -4,12 +4,16 @@ The Linux binary cannot be renamed to `.exe`. Build the app **on a Windows
 PC**. The resulting `billing-reader.exe` is also **not self-contained**: the
 machine that *runs* it still needs Tesseract and Poppler on `PATH`.
 
+On Windows the UI uses Fyne’s **dark** theme. Estado de Cuenta parsing
+always runs `pdftotext -layout`; the text is written to a temporary file
+instead of stdout, which some Windows Poppler builds do not handle.
+
 ## What you need
 
 | When | What |
 | --- | --- |
 | **Build** (create the `.exe`) | Go 1.24+, MSYS2 UCRT64 (`gcc`, `pkg-config`), Tesseract **libraries and headers** |
-| **Run** (Scan / Estado de Cuenta) | `billing-reader.exe`, Tesseract + Spanish (`spa`) data, Poppler (`pdftoppm.exe` and `pdftotext.exe`) |
+| **Run** (Scan / Estado de Cuenta) | `billing-reader.exe`, Tesseract + Spanish (`spa`) **and** English (`eng`) data, `TESSDATA_PREFIX`, Poppler (`pdftoppm.exe` and `pdftotext.exe`) |
 
 `gcc` is not required on a PC that only *runs* an `.exe` built elsewhere, but
 Tesseract and Poppler are.
@@ -65,11 +69,17 @@ Still in **MSYS2 UCRT64**:
 ```
 pacman -S mingw-w64-ucrt-x86_64-tesseract-ocr
 pacman -S mingw-w64-ucrt-x86_64-tesseract-data-spa
+pacman -S mingw-w64-ucrt-x86_64-tesseract-data-eng
 ```
 
-If the `spa` package name is not found, download `spa.traineddata` from
+The app OCRs with `spa+eng`. **Both** language packs are required on
+Windows. Spanish covers the SMS text; English is needed for the trained
+data Tesseract expects as a fallback.
+
+If a `tesseract-data-*` package name is not found, download
+`spa.traineddata` and `eng.traineddata` from
 [tesseract-ocr/tessdata](https://github.com/tesseract-ocr/tessdata) and copy
-it to `C:\msys64\ucrt64\share\tessdata`.
+them to `C:\msys64\ucrt64\share\tessdata`.
 
 Check:
 
@@ -78,7 +88,7 @@ pkg-config --exists tesseract lept && echo OK
 tesseract --list-langs
 ```
 
-`spa` should appear in the language list.
+Both `spa` and `eng` should appear in the language list.
 
 ### 4. Poppler (needed at run time)
 
@@ -97,13 +107,36 @@ pdftoppm -v
 pdftotext -v
 ```
 
-### 5. PATH, then compile
+### 5. PATH, `TESSDATA_PREFIX`, then compile
 
-Add both of these to the Windows user **PATH**, then **restart VSCode** (or
-open a new terminal):
+Add both of these to the Windows user **PATH**:
 
 - `C:\msys64\ucrt64\bin` — `gcc`, `pkg-config`, Tesseract
 - the Poppler folder that contains `pdftoppm.exe`
+
+Also create a user environment variable:
+
+| Variable | Value |
+| --- | --- |
+| `TESSDATA_PREFIX` | `C:\msys64\ucrt64\share\tessdata` |
+
+That is the folder where `spa.traineddata` and `eng.traineddata` are
+installed. Without it, Scan can fail on Windows even when the language
+packages are present (`Failed to init API` / language not found).
+
+In Windows: **Settings → System → About → Advanced system settings →
+Environment Variables…** (or search “environment variables”). Add
+`TESSDATA_PREFIX` under **User variables**. Then **restart VSCode** (or
+open a new terminal) so `PATH` and `TESSDATA_PREFIX` are picked up.
+
+In Command Prompt, check:
+
+```
+echo %TESSDATA_PREFIX%
+```
+
+The value should be `C:\msys64\ucrt64\share\tessdata`. In PowerShell use
+`$env:TESSDATA_PREFIX`.
 
 In VSCode’s terminal, or in **MSYS2 UCRT64** (where `C:\Users\...` is
 `/c/Users/...`):
@@ -123,7 +156,9 @@ cannot find `gcc` or `pkg-config`, that terminal does not see
 Copying **only** `billing-reader.exe` is not enough. The other PC must also
 have:
 
-- Tesseract, including `spa` trained data
+- Tesseract, including **`spa` and `eng`** trained data
+- `TESSDATA_PREFIX` set to `C:\msys64\ucrt64\share\tessdata` (or wherever
+  those `.traineddata` files live on that PC)
 - Poppler `pdftoppm.exe` and `pdftotext.exe`
 - those tools on `PATH`
 
@@ -142,5 +177,6 @@ Building natively on Windows (above) is much simpler.
 | --- | --- |
 | `pdftoppm not found in PATH` | Poppler `bin` is not on PATH |
 | `pdftotext not found in PATH` | Same; Estado de Cuenta needs `pdftotext.exe` |
-| OCR / language error | Tesseract or `spa` traineddata missing |
+| Estado de Cuenta rows not recognized | The app already runs `pdftotext -layout`. On Windows it writes a temp `.txt` instead of stdout. Confirm `pdftotext -layout file.pdf` works in a Command Prompt. |
+| OCR / language error | Tesseract missing, or `spa` / `eng` traineddata missing, or `TESSDATA_PREFIX` not set to `C:\msys64\ucrt64\share\tessdata` |
 | `gcc` / `pkg-config` during `go build` | MSYS2 UCRT64 `bin` not on PATH |

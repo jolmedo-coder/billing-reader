@@ -20,9 +20,11 @@ package statement
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -46,28 +48,49 @@ var (
 // text, including the form-feed characters pdftotext inserts between pages
 // (used later to attribute each row to a page number).
 func ExtractText(pdfPath string) (string, error) {
-	if _, err := exec.LookPath("pdftotext"); err != nil {
-		return "", fmt.Errorf("pdftotext not found in PATH (install poppler-utils): %w", err)
-	}
-	cmd := exec.Command("pdftotext", "-layout", pdfPath, "-")
-	out, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("pdftotext failed on %s: %w", pdfPath, err)
-	}
-	return string(out), nil
+	return runPdftotext(pdfPath, nil)
 }
 
 func extractPageRange(pdfPath string, from, to int) (string, error) {
+	return runPdftotext(pdfPath, []string{"-f", strconv.Itoa(from), "-l", strconv.Itoa(to)})
+}
+
+// runPdftotext always passes -layout so table columns stay aligned.
+// On Windows, Poppler often mishandles "-" (stdout), so output goes to a
+// temp file instead: pdftotext -layout [opts] file.pdf tempfile.txt
+func runPdftotext(pdfPath string, extra []string) (string, error) {
 	if _, err := exec.LookPath("pdftotext"); err != nil {
 		return "", fmt.Errorf("pdftotext not found in PATH (install poppler-utils): %w", err)
 	}
-	cmd := exec.Command("pdftotext", "-layout",
-		"-f", strconv.Itoa(from),
-		"-l", strconv.Itoa(to),
-		pdfPath, "-")
+	args := append([]string{"-layout"}, extra...)
+	args = append(args, pdfPath)
+
+	if runtime.GOOS == "windows" {
+		tmp, err := os.CreateTemp("", "billing-reader-*.txt")
+		if err != nil {
+			return "", fmt.Errorf("creating pdftotext temp file: %w", err)
+		}
+		outPath := tmp.Name()
+		_ = tmp.Close()
+		defer os.Remove(outPath)
+
+		args = append(args, outPath)
+		cmd := exec.Command("pdftotext", args...)
+		if err := cmd.Run(); err != nil {
+			return "", fmt.Errorf("pdftotext failed on %s: %w", filepath.Base(pdfPath), err)
+		}
+		data, err := os.ReadFile(outPath)
+		if err != nil {
+			return "", fmt.Errorf("reading pdftotext output for %s: %w", filepath.Base(pdfPath), err)
+		}
+		return string(data), nil
+	}
+
+	args = append(args, "-")
+	cmd := exec.Command("pdftotext", args...)
 	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("pdftotext failed on %s (pages %d-%d): %w", pdfPath, from, to, err)
+		return "", fmt.Errorf("pdftotext failed on %s: %w", filepath.Base(pdfPath), err)
 	}
 	return string(out), nil
 }

@@ -104,7 +104,8 @@ export) are in:
 - [docs/MANUAL_DE_USUARIO.md](docs/MANUAL_DE_USUARIO.md) (Spanish)
 
 To **build and run on Windows**, see [docs/WINDOWS.md](docs/WINDOWS.md).
-Do not copy a Linux binary and rename it to `.exe`.
+Do not copy a Linux binary and rename it to `.exe`. The Windows UI uses a
+dark theme; Linux follows the system theme.
 
 In short, from the app:
 

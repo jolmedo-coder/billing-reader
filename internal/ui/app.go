@@ -5,6 +5,7 @@ package ui
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -12,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/storage"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jolmedo/billing-reader/internal/export"
@@ -31,6 +33,9 @@ const (
 // closed.
 func Run() {
 	a := app.NewWithID("com.jolmedo.billingreader")
+	if runtime.GOOS == "windows" {
+		a.Settings().SetTheme(theme.DarkTheme())
+	}
 	w := a.NewWindow("Billing Reader")
 	w.Resize(fyne.NewSize(1400, 700))
 
