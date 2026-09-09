@@ -36,9 +36,10 @@ error.
 
 ## Selecting Transfers files
 
-You can work with several Transfers PDFs at once. The file dialog can
-open only one file per click (the same control as Estado de Cuenta).
+You can work with several Transfers PDFs at once. You can add them one
+at a time or all PDFs from a folder at once:
 
+**Single-file selection:**
 1. Click **Add Transfers PDF...** and choose a `.pdf` file. You can see
    the files in the folder and pick the one you want.
 2. If no Transfers file is selected yet, it is added immediately.
@@ -47,6 +48,12 @@ open only one file per click (the same control as Estado de Cuenta).
    - **Append** — keep the current list and add this file.
    - **Replace all** — discard the current list and keep only this file.
    - **Cancel** — leave the list unchanged.
+
+**Folder selection:**
+1. Click **Add Folder...** and choose a folder. All `.pdf` files in that
+   folder (not including subfolders) are added.
+2. If files are already selected, the same **Append**/**Replace all** dialog
+   appears.
 
 The status bar shows the number of Transfers files, not their names.
 The same file cannot be added twice.

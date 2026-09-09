@@ -47,16 +47,21 @@ Cuenta file**:
 
 File selection rules:
 
-- **Transfers PDFs:** Fyne’s file dialog opens one file at a time (the
-  same control as Estado de Cuenta). Click **Add Transfers PDF...** again
-  to add another; the app asks whether to **append** it or **replace**
-  the current list. Scan OCRs only files that are not already in memory;
-  removing a file drops its rows without re-scanning the rest. The status
-  bar shows the count, not the filenames. **Manage Transfers...** lists
-  the names in a scrollable dialog so you can discard one, several, or
-  all of them. **Scan** stays disabled until at least one Transfers PDF
-  and one Estado de Cuenta are loaded. Clicking **Scan** again with the
-  same files shows that there is nothing to do.
+- **Transfers PDFs:** You can add files individually or all PDFs from a folder.
+  - **Add Transfers PDF...** opens a file dialog for single-file selection
+    (the same control as Estado de Cuenta). Click it again to add another;
+    the app asks whether to **append** or **replace** the current list.
+  - **Add Folder...** opens a folder dialog and automatically adds all `.pdf`
+    files from that folder (non-recursive). The same append/replace dialog
+    appears if files are already selected.
+  - Scan OCRs only files that are not already in memory; removing a file
+    drops its rows without re-scanning the rest. The status bar shows the
+    count, not the filenames.
+  - **Manage Transfers...** lists the names in a scrollable dialog so you
+    can discard one, several, or all of them.
+  - **Scan** stays disabled until at least one Transfers PDF and one
+    Estado de Cuenta are loaded. Clicking **Scan** again with the same
+    files shows that there is nothing to do.
 - **Estado de Cuenta:** only one file at a time. Choosing a new file
   **replaces** the current one (after confirmation). **Discard Estado de
   Cuenta** removes it. As soon as a statement is selected, the app reads
@@ -109,11 +114,13 @@ dark theme; Linux follows the system theme.
 
 In short, from the app:
 
-1. Click **Add Transfers PDF...** and choose a `.pdf` file (same file
-   dialog as Estado de Cuenta; one file per click). To load more, click
-   **Add Transfers PDF...** again. If Transfers files are already
-   selected, choose **Append** or **Replace all**. The status bar shows
-   how many Transfers PDFs are loaded, not their names.
+1. Add Transfers PDFs:
+   - Click **Add Transfers PDF...** to select a single `.pdf` file (same
+     dialog as Estado de Cuenta). To load more, click again.
+   - Click **Add Folder...** to select all PDFs from a folder at once.
+   - If Transfers files are already selected, choose **Append** or
+     **Replace all**. The status bar shows how many PDFs are loaded, not
+     their names.
 2. Use **Manage Transfers...** to discard one, several, or all Transfers
    PDFs.
 3. Optionally click **Add/Replace Estado de Cuenta...** to load a single

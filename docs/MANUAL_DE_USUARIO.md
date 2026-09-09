@@ -37,10 +37,10 @@ herramienta que falta.
 
 ## Seleccionar archivos de transferencias
 
-Puede trabajar con varios PDF de transferencias a la vez. El diálogo de
-archivo abre un solo archivo por clic (el mismo control que el Estado
-de cuenta).
+Puede trabajar con varios PDF de transferencias a la vez. Puede añadirlos
+uno por uno o todos los PDF de una carpeta de una vez:
 
+**Selección de un solo archivo:**
 1. Pulse **Add Transfers PDF...** y elija un archivo `.pdf`. Puede ver
    los archivos de la carpeta y escoger el que quiera.
 2. Si aún no hay ninguno seleccionado, se añade enseguida.
@@ -49,6 +49,12 @@ de cuenta).
    - **Append** — conservar la lista actual y añadir este archivo.
    - **Replace all** — descartar la lista actual y dejar solo este archivo.
    - **Cancel** — no cambiar la lista.
+
+**Selección de carpeta:**
+1. Pulse **Add Folder...** y elija una carpeta. Todos los archivos `.pdf`
+   de esa carpeta (sin incluir subcarpetas) se añaden.
+2. Si ya hay archivos seleccionados, aparece el mismo diálogo
+   **Append**/**Replace all**.
 
 La barra de estado muestra cuántos archivos de transferencias hay, no
 sus nombres. El mismo archivo no se puede añadir dos veces.

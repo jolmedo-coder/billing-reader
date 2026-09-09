@@ -4,8 +4,10 @@ package ui
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -86,6 +88,7 @@ func (s *appState) buildUI() fyne.CanvasObject {
 	s.progress.Hide()
 
 	pickButton := widget.NewButton("Add Transfers PDF...", s.onPickPDFs)
+	pickFolderButton := widget.NewButton("Add Folder...", s.onPickFolder)
 	manageButton := widget.NewButton("Manage Transfers...", s.onManageTransfers)
 	pickStatementButton := widget.NewButton("Add/Replace Estado de Cuenta...", s.onPickStatement)
 	discardStatementButton := widget.NewButton("Discard Estado de Cuenta", s.onClearStatementSelection)
@@ -110,7 +113,7 @@ func (s *appState) buildUI() fyne.CanvasObject {
 	s.summaryLabel.Alignment = fyne.TextAlignLeading
 	s.updateSummaryLabel()
 
-	pickBar := container.NewHBox(pickButton, manageButton, pickStatementButton, discardStatementButton, s.scanButton)
+	pickBar := container.NewHBox(pickButton, pickFolderButton, manageButton, pickStatementButton, discardStatementButton, s.scanButton)
 	actionRow := container.NewBorder(nil, nil, container.NewVBox(pickBar), nil, s.summaryLabel)
 	exportBar := container.NewHBox(widget.NewLabel("Export:"), s.exportCategory, s.exportCSV, s.exportXLSX)
 	statusBar := container.NewVBox(s.statusLabel, s.progress)
@@ -141,6 +144,59 @@ func (s *appState) onPickPDFs() {
 	}
 	d.Show()
 	d.Resize(fyne.NewSize(800, 600))
+}
+
+func (s *appState) onPickFolder() {
+	d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
+		if err != nil || uri == nil {
+			return
+		}
+		folderPath := uri.Path()
+		if folderPath == "" {
+			return
+		}
+		s.lastTransfersDir = folderPath
+
+		// Find all PDF files in the selected folder (non-recursive)
+		pdfs, err := s.findPDFsInFolder(folderPath)
+		if err != nil {
+			dialog.ShowError(fmt.Errorf("scanning folder: %w", err), s.window)
+			return
+		}
+		if len(pdfs) == 0 {
+			dialog.ShowInformation("No PDFs found", fmt.Sprintf("No PDF files found in %s", filepath.Base(folderPath)), s.window)
+			return
+		}
+
+		s.addTransfersPDFs(pdfs)
+	}, s.window)
+	if loc := listableDir(s.lastTransfersDir); loc != nil {
+		d.SetLocation(loc)
+	}
+	d.Show()
+	d.Resize(fyne.NewSize(800, 600))
+}
+
+func (s *appState) findPDFsInFolder(folderPath string) ([]string, error) {
+	entries, err := os.ReadDir(folderPath)
+	if err != nil {
+		return nil, err
+	}
+
+	var pdfs []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasSuffix(strings.ToLower(name), ".pdf") {
+			pdfs = append(pdfs, filepath.Join(folderPath, name))
+		}
+	}
+
+	// Sort alphabetically for consistent ordering
+	sort.Strings(pdfs)
+	return pdfs, nil
 }
 
 func (s *appState) addTransfersPDFs(paths []string) {
