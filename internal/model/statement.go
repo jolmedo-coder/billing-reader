@@ -19,17 +19,17 @@ func (i StatementInfo) Empty() bool {
 		i.PreviousBalance == "" && i.BookBalance == "" && i.AvailableBalance == ""
 }
 
-// Display returns a short multi-line summary for the UI.
+// Display returns a short multi-line summary for the UI, formatted vertically.
 func (i StatementInfo) Display() string {
 	if i.Empty() {
-		return "No Estado de Cuenta loaded."
+		return "No \"Estado de Cuenta\" loaded."
 	}
 	return "Fecha de emisión: " + dash(i.Issued) +
-		"    Cuenta: " + dash(i.Account) +
-		"\nRango de fecha solicitado: " + dash(i.DateRange) +
-		"    Saldo anterior: " + dash(i.PreviousBalance) +
+		"\nCuenta: " + dash(i.Account) +
+		"\nRango de fechas: " + dash(i.DateRange) +
+		"\nSaldo anterior: " + dash(i.PreviousBalance) +
 		"\nSaldo contable: " + dash(i.BookBalance) +
-		"    Saldo disponible: " + dash(i.AvailableBalance)
+		"\nSaldo disponible: " + dash(i.AvailableBalance)
 }
 
 func dash(s string) string {

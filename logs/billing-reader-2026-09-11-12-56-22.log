@@ -1,0 +1,3 @@
+time=2026-09-11T12:56:22.862-04:00 level=INFO msg="Billing Reader started" log_file=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-11-12-56-22.log
+time=2026-09-11T12:56:22.862-04:00 level=INFO msg="Log file created" path=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-11-12-56-22.log
+time=2026-09-11T12:56:22.862-04:00 level=INFO msg="System resources detected" info="16 CPUs, 4.8 GB / 23.2 GB RAM available" worker_count=9

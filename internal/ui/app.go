@@ -3,12 +3,15 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -19,30 +22,45 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jolmedo/billing-reader/internal/export"
+	"github.com/jolmedo/billing-reader/internal/logger"
 	"github.com/jolmedo/billing-reader/internal/match"
 	"github.com/jolmedo/billing-reader/internal/model"
-	"github.com/jolmedo/billing-reader/internal/ocr"
+	"github.com/jolmedo/billing-reader/internal/resources"
 	"github.com/jolmedo/billing-reader/internal/scan"
 	"github.com/jolmedo/billing-reader/internal/statement"
-)
-
-const (
-	exportCategoryMatched      = "Matched (in both files)"
-	exportCategoryTransferOnly = "Transfers only (not in Estado de Cuenta)"
 )
 
 // Run builds and shows the main application window, blocking until it is
 // closed.
 func Run() {
+	// Initialize logging
+	logPath, err := logger.Init()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: Failed to initialize logging: %v\n", err)
+	} else {
+		logger.Info("Log file created", "path", logPath)
+	}
+
+	// Log system resources
+	sysInfo := resources.SystemInfo()
+	workerCount := resources.WorkerCount()
+	logger.Info("System resources detected",
+		"info", sysInfo,
+		"worker_count", workerCount)
+
 	a := app.NewWithID("com.jolmedo.billingreader")
 	if runtime.GOOS == "windows" {
 		a.Settings().SetTheme(theme.DarkTheme())
 	}
-	w := a.NewWindow("Billing Reader")
+	w := a.NewWindow("TransferMatcher")
 	w.Resize(fyne.NewSize(1400, 700))
 
 	state := &appState{window: w}
 	w.SetContent(state.buildUI())
+
+	// Set up menu bar
+	state.setupMenu()
+
 	w.ShowAndRun()
 }
 
@@ -71,40 +89,35 @@ type appState struct {
 	lastScanPDFs      []string
 	lastScanStatement string
 
-	statusLabel    *widget.Label
-	summaryLabel   *widget.Label
-	progress       *widget.ProgressBar
-	table          *tipTable
-	exportCategory *widget.Select
-	exportCSV      *widget.Button
-	exportXLSX     *widget.Button
-	scanButton     *widget.Button
+	// Scan state
+	cancelScan    context.CancelFunc
+	scanStartTime time.Time
+	scanDuration  time.Duration
+	timerTicker   *time.Ticker
+
+	// Menu items for enable/disable control
+	scanMenuItem        *fyne.MenuItem
+	cancelMenuItem      *fyne.MenuItem
+	exportMatchedItem   *fyne.MenuItem
+	exportTransfersItem *fyne.MenuItem
+	exportCSVItem       *fyne.MenuItem
+	exportXLSXItem      *fyne.MenuItem
+
+	// Export state
+	exportCategory string // "matched" or "transfers-only"
+
+	statusLabel  *widget.Label
+	summaryLabel *widget.Label
+	timerLabel   *widget.Label
+	progress     *widget.ProgressBar
+	table        *tipTable
 }
 
 func (s *appState) buildUI() fyne.CanvasObject {
-	s.statusLabel = widget.NewLabel("No PDFs selected.")
+	s.statusLabel = widget.NewLabel("No transfer files selected.")
 	s.statusLabel.Wrapping = fyne.TextWrapOff
 	s.progress = widget.NewProgressBar()
 	s.progress.Hide()
-
-	pickButton := widget.NewButton("Add Transfers PDF...", s.onPickPDFs)
-	pickFolderButton := widget.NewButton("Add Folder...", s.onPickFolder)
-	manageButton := widget.NewButton("Manage Transfers...", s.onManageTransfers)
-	pickStatementButton := widget.NewButton("Add/Replace Estado de Cuenta...", s.onPickStatement)
-	discardStatementButton := widget.NewButton("Discard Estado de Cuenta", s.onClearStatementSelection)
-
-	s.scanButton = widget.NewButton("Scan", s.onScan)
-	s.scanButton.Disable()
-
-	s.exportCategory = widget.NewSelect(
-		[]string{exportCategoryMatched, exportCategoryTransferOnly},
-		nil,
-	)
-	s.exportCategory.SetSelected(exportCategoryMatched)
-	s.exportCSV = widget.NewButton("Export CSV...", s.onExportCSV)
-	s.exportCSV.Disable()
-	s.exportXLSX = widget.NewButton("Export XLSX...", s.onExportXLSX)
-	s.exportXLSX.Disable()
 
 	s.table = newTipTable(s)
 
@@ -113,16 +126,199 @@ func (s *appState) buildUI() fyne.CanvasObject {
 	s.summaryLabel.Alignment = fyne.TextAlignLeading
 	s.updateSummaryLabel()
 
-	pickBar := container.NewHBox(pickButton, pickFolderButton, manageButton, pickStatementButton, discardStatementButton, s.scanButton)
-	actionRow := container.NewBorder(nil, nil, container.NewVBox(pickBar), nil, s.summaryLabel)
-	exportBar := container.NewHBox(widget.NewLabel("Export:"), s.exportCategory, s.exportCSV, s.exportXLSX)
+	s.timerLabel = widget.NewLabel("")
+	s.timerLabel.Hide()
+
+	// Estado de Cuenta info and timer box
+	infoBox := container.NewVBox(s.summaryLabel, s.timerLabel)
+
 	statusBar := container.NewVBox(s.statusLabel, s.progress)
 
+	topBar := container.NewVBox(infoBox, statusBar)
+
 	return container.NewBorder(
-		container.NewVBox(actionRow, exportBar, statusBar),
+		topBar,
 		nil, nil, nil,
 		s.table,
 	)
+}
+
+// setupMenu creates the application menu bar.
+func (s *appState) setupMenu() {
+	// Initialize export category
+	s.exportCategory = "matched"
+
+	// File menu
+	fileMenu := fyne.NewMenu("File",
+		fyne.NewMenuItem("Add Transfers PDF...", s.onPickPDFs),
+		fyne.NewMenuItem("Add Transfer Image...", s.onPickImage),
+		fyne.NewMenuItem("Add PDFs Folder...", s.onPickPDFFolder),
+		fyne.NewMenuItem("Add Images Folder...", s.onPickImageFolder),
+		fyne.NewMenuItem("Manage Transfers...", s.onManageTransfers),
+	)
+
+	// Estado de Cuenta menu
+	estadoMenu := fyne.NewMenu("Estado de Cuenta",
+		fyne.NewMenuItem("Add/Replace...", s.onPickStatement),
+		fyne.NewMenuItem("Discard", s.onClearStatementSelection),
+	)
+
+	// Scan menu
+	s.scanMenuItem = fyne.NewMenuItem("Start", s.onScan)
+	s.scanMenuItem.Disabled = true
+
+	s.cancelMenuItem = fyne.NewMenuItem("Cancel", s.onCancelScan)
+	s.cancelMenuItem.Disabled = true
+
+	scanMenu := fyne.NewMenu("Scan",
+		s.scanMenuItem,
+		s.cancelMenuItem,
+	)
+
+	// Export menu
+	s.exportMatchedItem = fyne.NewMenuItem("Matched (in both files)", func() {
+		s.selectExportCategory("matched")
+	})
+	s.exportMatchedItem.Checked = true
+
+	s.exportTransfersItem = fyne.NewMenuItem("Transfers-only (not in \"Estado de Cuenta\")", func() {
+		s.selectExportCategory("transfers-only")
+	})
+
+	s.exportCSVItem = fyne.NewMenuItem("Export CSV...", s.onExportCSV)
+	s.exportCSVItem.Disabled = true
+
+	s.exportXLSXItem = fyne.NewMenuItem("Export XLSX...", s.onExportXLSX)
+	s.exportXLSXItem.Disabled = true
+
+	exportMenu := fyne.NewMenu("Export",
+		s.exportMatchedItem,
+		s.exportTransfersItem,
+		fyne.NewMenuItemSeparator(),
+		s.exportCSVItem,
+		s.exportXLSXItem,
+	)
+
+	// Help menu
+	helpMenu := fyne.NewMenu("Help",
+		fyne.NewMenuItem("View Logs", s.onViewLogs),
+		fyne.NewMenuItem("About", s.onAbout),
+	)
+
+	mainMenu := fyne.NewMainMenu(fileMenu, estadoMenu, scanMenu, exportMenu, helpMenu)
+	s.window.SetMainMenu(mainMenu)
+}
+
+// selectExportCategory updates the selected export category and menu checkmarks.
+func (s *appState) selectExportCategory(category string) {
+	s.exportCategory = category
+	s.exportMatchedItem.Checked = (category == "matched")
+	s.exportTransfersItem.Checked = (category == "transfers-only")
+	s.window.MainMenu().Refresh()
+}
+
+// onViewLogs opens the log file in the system's default text editor or file manager.
+func (s *appState) onViewLogs() {
+	logPath := logger.LogPath()
+	if logPath == "" {
+		dialog.ShowInformation("No logs", "Log file path is not available.", s.window)
+		return
+	}
+
+	// Check if log file exists
+	if _, err := os.Stat(logPath); os.IsNotExist(err) {
+		dialog.ShowError(fmt.Errorf("log file not found: %s", logPath), s.window)
+		return
+	}
+
+	// Try to open the log file with the system's default application
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("cmd", "/c", "start", "", logPath)
+	case "darwin":
+		cmd = exec.Command("open", logPath)
+	default: // linux and others
+		cmd = exec.Command("xdg-open", logPath)
+	}
+
+	// Run in background and show path regardless
+	go func() {
+		_ = cmd.Run()
+	}()
+
+	// Show location to user
+	dialog.ShowInformation("Log File",
+		fmt.Sprintf("Opening log file:\n\n%s\n\nIf it doesn't open automatically, please navigate to this location.", logPath),
+		s.window)
+}
+
+// onAbout shows the About dialog with application information.
+func (s *appState) onAbout() {
+	content := widget.NewLabel(
+		"TransferMatcher\n\n" +
+			"Author: Jorge Olmedo\n" +
+			"Company: Freelance\n" +
+			"Tech: Golang\n" +
+			"Release: 1.0\n" +
+			"Year: 2026")
+	content.Alignment = fyne.TextAlignCenter
+
+	dialog.ShowCustom("About TransferMatcher", "Close", content, s.window)
+}
+
+// onCancelScan cancels the currently running scan.
+func (s *appState) onCancelScan() {
+	if s.cancelScan != nil {
+		logger.Info("User requested scan cancellation")
+		s.cancelScan()
+	}
+}
+
+// startTimer starts the scan timer display.
+func (s *appState) startTimer() {
+	s.scanStartTime = time.Now()
+	s.timerLabel.SetText("⏱️  Elapsed: 0s")
+	s.timerLabel.Show()
+
+	s.timerTicker = time.NewTicker(time.Second)
+	go func() {
+		for range s.timerTicker.C {
+			elapsed := time.Since(s.scanStartTime)
+			fyne.Do(func() {
+				if s.timerLabel != nil {
+					s.timerLabel.SetText(fmt.Sprintf("⏱️  Elapsed: %s", formatDuration(elapsed)))
+				}
+			})
+		}
+	}()
+}
+
+// stopTimer stops the scan timer and shows the final duration.
+func (s *appState) stopTimer(cancelled bool) {
+	if s.timerTicker != nil {
+		s.timerTicker.Stop()
+		s.timerTicker = nil
+	}
+
+	s.scanDuration = time.Since(s.scanStartTime)
+
+	if cancelled {
+		s.timerLabel.SetText(fmt.Sprintf("⚠️  Cancelled after %s", formatDuration(s.scanDuration)))
+	} else {
+		s.timerLabel.SetText(fmt.Sprintf("✓ Completed in %s", formatDuration(s.scanDuration)))
+	}
+}
+
+// formatDuration formats a duration for display (e.g., "2m 34s").
+func formatDuration(d time.Duration) string {
+	d = d.Round(time.Second)
+	m := d / time.Minute
+	s := (d % time.Minute) / time.Second
+	if m > 0 {
+		return fmt.Sprintf("%dm %ds", m, s)
+	}
+	return fmt.Sprintf("%ds", s)
 }
 
 func (s *appState) onPickPDFs() {
@@ -146,7 +342,28 @@ func (s *appState) onPickPDFs() {
 	d.Resize(fyne.NewSize(800, 600))
 }
 
-func (s *appState) onPickFolder() {
+func (s *appState) onPickImage() {
+	d := dialog.NewFileOpen(func(reader fyne.URIReadCloser, err error) {
+		if err != nil || reader == nil {
+			return
+		}
+		defer reader.Close()
+		path := reader.URI().Path()
+		if path == "" {
+			return
+		}
+		s.lastTransfersDir = filepath.Dir(path)
+		s.addTransfersPDFs([]string{path}) // Same function works for both PDFs and images
+	}, s.window)
+	d.SetFilter(storage.NewExtensionFileFilter([]string{".jpg", ".jpeg", ".png"}))
+	if loc := listableDir(s.lastTransfersDir); loc != nil {
+		d.SetLocation(loc)
+	}
+	d.Show()
+	d.Resize(fyne.NewSize(800, 600))
+}
+
+func (s *appState) onPickPDFFolder() {
 	d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
 		if err != nil || uri == nil {
 			return
@@ -177,6 +394,37 @@ func (s *appState) onPickFolder() {
 	d.Resize(fyne.NewSize(800, 600))
 }
 
+func (s *appState) onPickImageFolder() {
+	d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
+		if err != nil || uri == nil {
+			return
+		}
+		folderPath := uri.Path()
+		if folderPath == "" {
+			return
+		}
+		s.lastTransfersDir = folderPath
+
+		// Find all image files in the selected folder (non-recursive)
+		images, err := s.findImagesInFolder(folderPath)
+		if err != nil {
+			dialog.ShowError(fmt.Errorf("scanning folder: %w", err), s.window)
+			return
+		}
+		if len(images) == 0 {
+			dialog.ShowInformation("No images found", fmt.Sprintf("No image files found in %s", filepath.Base(folderPath)), s.window)
+			return
+		}
+
+		s.addTransfersPDFs(images) // Same function works for both PDFs and images
+	}, s.window)
+	if loc := listableDir(s.lastTransfersDir); loc != nil {
+		d.SetLocation(loc)
+	}
+	d.Show()
+	d.Resize(fyne.NewSize(800, 600))
+}
+
 func (s *appState) findPDFsInFolder(folderPath string) ([]string, error) {
 	entries, err := os.ReadDir(folderPath)
 	if err != nil {
@@ -199,6 +447,29 @@ func (s *appState) findPDFsInFolder(folderPath string) ([]string, error) {
 	return pdfs, nil
 }
 
+func (s *appState) findImagesInFolder(folderPath string) ([]string, error) {
+	entries, err := os.ReadDir(folderPath)
+	if err != nil {
+		return nil, err
+	}
+
+	var images []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		ext := strings.ToLower(filepath.Ext(name))
+		if ext == ".jpg" || ext == ".jpeg" || ext == ".png" {
+			images = append(images, filepath.Join(folderPath, name))
+		}
+	}
+
+	// Sort alphabetically for consistent ordering
+	sort.Strings(images)
+	return images, nil
+}
+
 func (s *appState) addTransfersPDFs(paths []string) {
 	var fresh []string
 	for _, path := range paths {
@@ -217,7 +488,7 @@ func (s *appState) addTransfersPDFs(paths []string) {
 		fresh = append(fresh, path)
 	}
 	if len(fresh) == 0 {
-		dialog.ShowInformation("Already selected", "Those PDF(s) are already in the Transfers list.", s.window)
+		dialog.ShowInformation("Already selected", "Those file(s) are already in the Transfers list.", s.window)
 		return
 	}
 
@@ -228,12 +499,12 @@ func (s *appState) addTransfersPDFs(paths []string) {
 	}
 
 	msg := widget.NewLabel(fmt.Sprintf(
-		"You already have %d Transfers PDF(s) selected.\n\nAppend the %d newly chosen file(s), or replace the current list with only those files?",
+		"You already have %d transfer file(s) selected.\n\nAppend the %d newly chosen file(s), or replace the current list with only those files?",
 		len(s.selectedPDF), len(fresh),
 	))
 	msg.Wrapping = fyne.TextWrapWord
 
-	d := dialog.NewCustom("Add Transfers PDF", "Cancel", msg, s.window)
+	d := dialog.NewCustom("Add Transfer Files", "Cancel", msg, s.window)
 	appendBtn := widget.NewButton("Append", func() {
 		s.selectedPDF = append(s.selectedPDF, fresh...)
 		s.updateSelectionStatus()
@@ -253,7 +524,7 @@ func (s *appState) addTransfersPDFs(paths []string) {
 
 func (s *appState) onManageTransfers() {
 	if len(s.selectedPDF) == 0 {
-		dialog.ShowInformation("No Transfers PDFs", "There are no Transfers files to manage.", s.window)
+		dialog.ShowInformation("No Transfer Files", "There are no transfer files to manage.", s.window)
 		return
 	}
 
@@ -321,12 +592,12 @@ func (s *appState) onPickStatement() {
 			return
 		}
 		if s.selectedStatement == path {
-			dialog.ShowInformation("Already selected", filepath.Base(path)+" is already the Estado de Cuenta file.", s.window)
+			dialog.ShowInformation("Already selected", filepath.Base(path)+" is already the \"Estado de Cuenta\" file.", s.window)
 			return
 		}
 		dialog.ShowConfirm(
-			"Replace Estado de Cuenta",
-			fmt.Sprintf("Replace %s with %s?\nOnly one Estado de Cuenta file can be used at a time.",
+			"Replace \"Estado de Cuenta\"",
+			fmt.Sprintf("Replace %s with %s?\nOnly one \"Estado de Cuenta\" file can be used at a time.",
 				filepath.Base(s.selectedStatement), filepath.Base(path)),
 			func(ok bool) {
 				if !ok {
@@ -344,7 +615,7 @@ func (s *appState) onPickStatement() {
 
 func (s *appState) onClearStatementSelection() {
 	if s.selectedStatement == "" {
-		dialog.ShowInformation("No Estado de Cuenta", "There is no Estado de Cuenta file to discard.", s.window)
+		dialog.ShowInformation("No \"Estado de Cuenta\"", "There is no \"Estado de Cuenta\" file to discard.", s.window)
 		return
 	}
 	s.clearStatement()
@@ -367,7 +638,7 @@ func (s *appState) clearStatement() {
 func (s *appState) loadStatementInfo(path string) {
 	s.statementLoadID++
 	id := s.statementLoadID
-	s.summaryLabel.SetText("Reading Estado de Cuenta header...")
+	s.summaryLabel.SetText("Reading \"Estado de Cuenta\" header...")
 
 	go func() {
 		info, err := statement.ExtractInfo(path)
@@ -377,7 +648,7 @@ func (s *appState) loadStatementInfo(path string) {
 			}
 			if err != nil {
 				s.statementInfo = model.StatementInfo{}
-				s.summaryLabel.SetText("Could not read Estado de Cuenta header: " + err.Error())
+				s.summaryLabel.SetText("Could not read \"Estado de Cuenta\" header: " + err.Error())
 				return
 			}
 			s.statementInfo = info
@@ -391,7 +662,7 @@ func (s *appState) updateSummaryLabel() {
 		return
 	}
 	if s.selectedStatement == "" {
-		s.summaryLabel.SetText("No Estado de Cuenta loaded.")
+		s.summaryLabel.SetText("No \"Estado de Cuenta\" loaded.")
 		return
 	}
 	if s.statementInfo.Empty() {
@@ -405,34 +676,34 @@ func (s *appState) updateSelectionStatus() {
 	s.updateScanButton()
 	parts := make([]string, 0, 2)
 	if n := len(s.selectedPDF); n > 0 {
-		parts = append(parts, fmt.Sprintf("%d transfer PDF(s) selected", n))
+		parts = append(parts, fmt.Sprintf("%d transfer file(s) selected", n))
 	}
 	if s.selectedStatement != "" {
-		parts = append(parts, "Estado de Cuenta: "+filepath.Base(s.selectedStatement))
+		parts = append(parts, "\"Estado de Cuenta\": "+filepath.Base(s.selectedStatement))
 	}
 	if len(parts) == 0 {
-		s.statusLabel.SetText("No PDFs selected.")
+		s.statusLabel.SetText("No transfer files selected.")
 		return
 	}
 	switch {
 	case len(s.selectedPDF) == 0:
-		s.statusLabel.SetText(strings.Join(parts, " | ") + ". Add at least one Transfers PDF, then click Scan.")
+		s.statusLabel.SetText(strings.Join(parts, " | ") + ". Add at least one transfer file, then click Scan.")
 	case s.selectedStatement == "":
-		s.statusLabel.SetText(strings.Join(parts, " | ") + ". Add an Estado de Cuenta file, then click Scan.")
+		s.statusLabel.SetText(strings.Join(parts, " | ") + ". Add an \"Estado de Cuenta\" file, then click Scan.")
 	default:
 		s.statusLabel.SetText(strings.Join(parts, " | ") + ". Click Scan to process.")
 	}
 }
 
 func (s *appState) updateScanButton() {
-	if s.scanButton == nil {
+	if s.scanMenuItem == nil {
 		return
 	}
 	if len(s.selectedPDF) > 0 && s.selectedStatement != "" {
-		s.scanButton.Enable()
+		s.scanMenuItem.Disabled = false
 		return
 	}
-	s.scanButton.Disable()
+	s.scanMenuItem.Disabled = true
 }
 
 func (s *appState) alreadyScannedCurrentSelection() bool {
@@ -520,17 +791,21 @@ func listableDir(path string) fyne.ListableURI {
 
 func (s *appState) onScan() {
 	if len(s.selectedPDF) == 0 || s.selectedStatement == "" {
-		dialog.ShowInformation("Cannot scan", "Select at least one Transfers PDF and one Estado de Cuenta file first.", s.window)
+		dialog.ShowInformation("Cannot scan", "Select at least one transfer file and one \"Estado de Cuenta\" file first.", s.window)
 		return
 	}
 	if s.alreadyScannedCurrentSelection() {
 		dialog.ShowInformation(
 			"Nothing to do",
-			"There is nothing to do: these Transfers files and this Estado de Cuenta have already been scanned and compared.",
+			"There is nothing to do: these Transfers files and this \"Estado de Cuenta\" have already been scanned and compared.",
 			s.window,
 		)
 		return
 	}
+
+	logger.Info("Starting scan",
+		"transfers_files", len(s.selectedPDF),
+		"estado_file", filepath.Base(s.selectedStatement))
 
 	s.pruneTransferCache()
 	toScan := append([]string(nil), s.uncachedPDF()...)
@@ -538,68 +813,130 @@ func (s *appState) onScan() {
 	scannedPDFs := append([]string(nil), s.selectedPDF...)
 	scannedStmt := s.selectedStatement
 
+	// Create cancellable context
+	ctx, cancel := context.WithCancel(context.Background())
+	s.cancelScan = cancel
+
+	// UI state for scanning
 	s.disableExportButtons()
-	if len(toScan) > 0 {
-		s.progress.Show()
-		s.progress.SetValue(0)
-	}
+	s.scanMenuItem.Disabled = true
+	s.cancelMenuItem.Disabled = false
+	s.progress.Show()
+	s.progress.SetValue(0)
+	s.startTimer()
+
+	// Get worker count
+	workerCount := resources.WorkerCount()
 
 	go func() {
 		var found []model.Transfer
+		var scanErr error
+
+		// Scan transfer PDFs if needed
 		if len(toScan) > 0 {
-			engine, err := ocr.New()
-			if err != nil {
-				fyne.Do(func() {
-					s.progress.Hide()
-					dialog.ShowError(fmt.Errorf("initializing OCR engine: %w", err), s.window)
-				})
-				return
-			}
-			var scanErr error
-			found, scanErr = scan.Files(toScan, engine, func(p scan.Progress) {
+			logger.Info("Scanning transfer PDFs",
+				"file_count", len(toScan),
+				"workers", workerCount)
+
+			found, scanErr = scan.Files(ctx, toScan, workerCount, func(p scan.Progress) {
 				fyne.Do(func() { s.updateProgress(p) })
 			})
-			engine.Close()
-			if scanErr != nil {
+
+			if scanErr != nil && scanErr != context.Canceled {
+				logger.Error("Scan failed", "error", scanErr)
 				fyne.Do(func() {
+					s.stopTimer(false)
 					s.progress.Hide()
+					s.updateScanButton()
+					s.cancelMenuItem.Disabled = true
+					s.cancelScan = nil
 					dialog.ShowError(scanErr, s.window)
 				})
 				return
 			}
 		}
 
+		cancelled := ctx.Err() == context.Canceled
+
+		// Read Estado de Cuenta file
 		var entries []model.StatementEntry
 		var info model.StatementInfo
-		if statementPath != "" {
-			fyne.Do(func() { s.statusLabel.SetText("Reading Estado de Cuenta file...") })
+		if !cancelled && statementPath != "" {
+			fyne.Do(func() { s.statusLabel.SetText("Reading \"Estado de Cuenta\" file...") })
 			var stmtErr error
 			entries, info, stmtErr = statement.ScanFiles([]string{statementPath})
 			if stmtErr != nil {
+				logger.Error("Failed to read Estado de Cuenta", "error", stmtErr)
 				fyne.Do(func() {
+					s.stopTimer(false)
 					s.progress.Hide()
+					s.updateScanButton()
+					s.cancelMenuItem.Disabled = true
+					s.cancelScan = nil
 					dialog.ShowError(stmtErr, s.window)
 				})
 				return
 			}
 		}
 
+		// Update UI with results
 		fyne.Do(func() {
+			s.stopTimer(cancelled)
 			s.progress.Hide()
-			if len(toScan) > 0 {
-				s.storeScanResults(toScan, found)
+			s.updateScanButton()
+			s.cancelMenuItem.Disabled = true
+			s.cancelScan = nil
+
+			if !cancelled {
+				if len(toScan) > 0 {
+					s.storeScanResults(toScan, found)
+				}
+				s.statementEntries = entries
+				if statementPath != "" && statementPath == s.selectedStatement {
+					s.statementInfo = info
+					s.updateSummaryLabel()
+				}
+				s.refreshResultsFromCache()
+				s.lastScanPDFs = scannedPDFs
+				s.lastScanStatement = scannedStmt
+				s.setResultStatus()
+
+				// Show summary dialog
+				s.showScanSummary(len(toScan), cancelled)
+			} else {
+				s.statusLabel.SetText("Scan cancelled by user.")
 			}
-			s.statementEntries = entries
-			if statementPath != "" && statementPath == s.selectedStatement {
-				s.statementInfo = info
-				s.updateSummaryLabel()
-			}
-			s.refreshResultsFromCache()
-			s.lastScanPDFs = scannedPDFs
-			s.lastScanStatement = scannedStmt
-			s.setResultStatus()
 		})
 	}()
+}
+
+// showScanSummary displays a post-scan summary dialog with statistics.
+func (s *appState) showScanSummary(filesScanned int, cancelled bool) {
+	if cancelled {
+		return // Don't show summary if cancelled
+	}
+
+	var msg strings.Builder
+	msg.WriteString(fmt.Sprintf("⏱️  Duration: %s\n", formatDuration(s.scanDuration)))
+	msg.WriteString(fmt.Sprintf("📄 Files processed: %d\n\n", filesScanned))
+	msg.WriteString("📊 Results:\n")
+	msg.WriteString(fmt.Sprintf("   • Total transfers: %d\n", len(s.transfers)))
+	msg.WriteString(fmt.Sprintf("   • Matched: %d\n", len(s.matchResult.Matched)))
+	msg.WriteString(fmt.Sprintf("   • Transfers-only: %d\n", len(s.matchResult.TransferOnly)))
+
+	content := widget.NewLabel(msg.String())
+	content.Wrapping = fyne.TextWrapWord
+
+	d := dialog.NewCustom("Scan Complete", "OK", content, s.window)
+
+	viewLogsBtn := widget.NewButton("View Logs", func() {
+		d.Hide()
+		s.onViewLogs()
+	})
+
+	d.SetButtons([]fyne.CanvasObject{viewLogsBtn, widget.NewButton("OK", func() { d.Hide() })})
+	d.Resize(fyne.NewSize(400, 280))
+	d.Show()
 }
 
 func (s *appState) setResultStatus() {
@@ -608,11 +945,11 @@ func (s *appState) setResultStatus() {
 		return
 	}
 	if s.selectedStatement == "" {
-		s.statusLabel.SetText(fmt.Sprintf("%d transfer(s) found. Add an Estado de Cuenta file and Scan again to highlight matches.", len(s.transfers)))
+		s.statusLabel.SetText(fmt.Sprintf("%d transfer(s) found. Add an \"Estado de Cuenta\" file and Scan again to highlight matches.", len(s.transfers)))
 		return
 	}
 	s.statusLabel.SetText(fmt.Sprintf(
-		"%d transfer(s) vs %d Estado de Cuenta row(s): %d matched (green), %d transfer-only.",
+		"%d transfer(s) vs %d \"Estado de Cuenta\" row(s): %d matched (green), %d transfer-only.",
 		len(s.transfers), len(s.statementEntries), len(s.matchResult.Matched), len(s.matchResult.TransferOnly),
 	))
 }
@@ -639,42 +976,54 @@ func (s *appState) rebuildDisplayRows() {
 }
 
 func (s *appState) disableExportButtons() {
-	s.exportCSV.Disable()
-	s.exportXLSX.Disable()
+	if s.exportCSVItem != nil {
+		s.exportCSVItem.Disabled = true
+	}
+	if s.exportXLSXItem != nil {
+		s.exportXLSXItem.Disabled = true
+	}
 }
 
 func (s *appState) updateExportButtons() {
-	if len(s.transfers) > 0 {
-		s.exportCSV.Enable()
-		s.exportXLSX.Enable()
+	if s.exportCSVItem == nil || s.exportXLSXItem == nil {
 		return
 	}
-	s.exportCSV.Disable()
-	s.exportXLSX.Disable()
+	if len(s.transfers) > 0 {
+		s.exportCSVItem.Disabled = false
+		s.exportXLSXItem.Disabled = false
+		return
+	}
+	s.exportCSVItem.Disabled = true
+	s.exportXLSXItem.Disabled = true
 }
 
 func (s *appState) updateProgress(p scan.Progress) {
 	switch p.CurrentPhase {
-	case "rendering":
-		s.statusLabel.SetText(fmt.Sprintf("Rendering PDF %d/%d: %s...", p.PDFIndex, p.PDFCount, filepath.Base(p.PDFPath)))
-		s.progress.SetValue(p.Fraction)
-	case "ocr":
+	case "processing":
+		inProgressText := ""
+		if p.InProgressCount > 0 {
+			inProgressText = fmt.Sprintf(", %d in progress", p.InProgressCount)
+		}
 		s.statusLabel.SetText(fmt.Sprintf(
-			"OCR on PDF %d/%d (%s), page %d/%d — %d found so far...",
-			p.PDFIndex, p.PDFCount, filepath.Base(p.PDFPath), p.PageIndex, p.PageCount, p.FoundSoFar,
+			"Processing files: %d of %d complete%s — %d transfers found so far",
+			p.CompletedCount, p.TotalCount, inProgressText, p.FoundSoFar,
 		))
 		s.progress.SetValue(p.Fraction)
 	case "done":
-		s.statusLabel.SetText(fmt.Sprintf("OCR done. Found %d transfer(s).", p.FoundSoFar))
+		s.statusLabel.SetText(fmt.Sprintf("Scan complete. Found %d transfer(s).", p.FoundSoFar))
 		s.progress.SetValue(1)
+	case "cancelled":
+		s.statusLabel.SetText(fmt.Sprintf("Scan cancelled. Processed %d of %d files, found %d transfer(s).",
+			p.CompletedCount, p.TotalCount, p.FoundSoFar))
+		s.progress.SetValue(p.Fraction)
 	}
 }
 
 func (s *appState) exportRows() []model.Transfer {
-	switch s.exportCategory.Selected {
-	case exportCategoryMatched:
+	switch s.exportCategory {
+	case "matched":
 		return s.matchResult.Matched
-	case exportCategoryTransferOnly:
+	case "transfers-only":
 		return s.matchResult.TransferOnly
 	}
 	return nil
@@ -694,7 +1043,7 @@ func (s *appState) onExportCSV() {
 		}
 		dialog.ShowInformation("Exported", "Saved "+path, s.window)
 	}, s.window)
-	d.SetFileName(defaultExportName(s.exportCategory.Selected) + ".csv")
+	d.SetFileName(defaultExportName(s.exportCategory) + ".csv")
 	d.Show()
 }
 
@@ -712,15 +1061,15 @@ func (s *appState) onExportXLSX() {
 		}
 		dialog.ShowInformation("Exported", "Saved "+path, s.window)
 	}, s.window)
-	d.SetFileName(defaultExportName(s.exportCategory.Selected) + ".xlsx")
+	d.SetFileName(defaultExportName(s.exportCategory) + ".xlsx")
 	d.Show()
 }
 
 func defaultExportName(category string) string {
 	switch category {
-	case exportCategoryMatched:
+	case "matched":
 		return "matched"
-	case exportCategoryTransferOnly:
+	case "transfers-only":
 		return "transfers_only"
 	}
 	return "export"

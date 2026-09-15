@@ -3,6 +3,7 @@ package ocr
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/otiai10/gosseract/v2"
@@ -30,7 +31,8 @@ func New() (*Engine, error) {
 }
 
 // ImageToText runs OCR on the image at imagePath and returns the recognized
-// text.
+// text. Line endings are normalized to \n for consistent regex matching
+// across platforms.
 func (e *Engine) ImageToText(imagePath string) (string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -42,6 +44,9 @@ func (e *Engine) ImageToText(imagePath string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("running OCR on %s: %w", imagePath, err)
 	}
+	// Normalize line endings: Tesseract on Windows may output \r\n.
+	// Our regex patterns expect \n.
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	return text, nil
 }
 

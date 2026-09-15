@@ -1,6 +1,6 @@
-# Billing Reader — Manual de usuario
+# TransferMatcher — Manual de usuario
 
-Esta guía explica cómo usar Billing Reader para extraer transferencias
+Esta guía explica cómo usar TransferMatcher para extraer transferencias
 bancarias de PDF de capturas SMS y compararlas con un estado de cuenta.
 
 Las instrucciones de compilación y los detalles técnicos están en
@@ -8,7 +8,7 @@ Las instrucciones de compilación y los detalles técnicos están en
 
 ## Qué hace la aplicación
 
-Billing Reader lee dos tipos de PDF:
+TransferMatcher lee dos tipos de PDF:
 
 1. **PDF de transferencias** — fotos o capturas de mensajes SMS de Banco
    Metropolitano. La aplicación aplica OCR a cada página y extrae los
@@ -27,7 +27,7 @@ archivo de Estado de cuenta**, usando el código de transacción
 Compilar y ejecutar:
 
 ```bash
-go build -o billing-reader ./cmd/billing-reader
+go build -o TransferMatcher ./cmd/billing-reader
 ./billing-reader
 ```
 
@@ -93,18 +93,35 @@ archivo, el resumen se actualiza; si lo descarta, se borra.
 ## Analizar (Scan)
 
 **Scan** permanece deshabilitado hasta que haya al menos un PDF de
-transferencias **y** un Estado de cuenta.
+transferencias **y** un "Estado de cuenta".
 
 Pulse **Scan**. La aplicación:
 
-1. Renderiza y aplica OCR a cada PDF de transferencias que aún no está
+1. **Usa procesamiento paralelo** con múltiples trabajadores para acelerar
+   el OCR. El número de trabajadores se determina automáticamente según
+   los núcleos de CPU y la memoria disponible del sistema.
+2. Renderiza y aplica OCR a cada PDF de transferencias que aún no está
    en memoria. Los archivos ya analizados se reutilizan; solo se
    procesan los recién añadidos.
-2. Extrae las filas del Estado de cuenta.
-3. Empareja transferencias y filas del estado por código de transacción.
+3. Extrae las filas del "Estado de cuenta".
+4. Empareja transferencias y filas del estado por código de transacción.
 
-Si pulsa **Scan** otra vez y la lista de transferencias y el Estado de
-cuenta no han cambiado, un mensaje indica que no hay nada que hacer:
+**Durante el análisis:**
+- El progreso muestra "Processing PDFs: X of Y complete, Z in progress"
+- Un temporizador debajo del resumen del "Estado de cuenta" muestra el tiempo transcurrido
+- Pulse **Cancel** para detener el procesamiento anticipadamente (se conservan los resultados parciales)
+
+**Después del análisis:**
+- El temporizador muestra "✓ Completed in Xm Ys"
+- Aparece un diálogo resumen con:
+  - Duración total
+  - Número de archivos procesados
+  - Total de transferencias encontradas
+  - Estadísticas de coincidencias (coincidencias vs. solo-transferencias)
+  - Botón **View Logs** para inspeccionar los registros detallados
+
+Si pulsa **Scan** otra vez y la lista de transferencias y el "Estado de
+cuenta" no han cambiado, un mensaje indica que no hay nada que hacer:
 ese análisis y esa comparación ya se hicieron.
 
 Si quita un PDF de transferencias, sus filas salen de la tabla enseguida
@@ -161,6 +178,26 @@ Elija la ruta en el diálogo de guardar. Los nombres por defecto son
 5. Exporte el conjunto que necesite.
 6. Para comparar otro día: sustituya el estado **o** sustituya/descarte
    PDF de transferencias, y pulse **Scan** otra vez.
+
+## Registros y solución de problemas
+
+La aplicación escribe registros detallados en `./logs/billing-reader-YYYY-MM-DD-HH-MM-SS.log`
+en el mismo directorio que el ejecutable. Los registros incluyen:
+
+- Detección de recursos del sistema (núcleos CPU, RAM)
+- Eventos de selección de archivos
+- Progreso del análisis para cada PDF
+- Cualquier error o fallo
+- Estadísticas de finalización
+
+**Para ver los registros:**
+- Pulse **View Logs** en el diálogo resumen post-análisis
+- O seleccione **Help → View Logs** en la barra de menú
+
+Los registros son especialmente útiles cuando:
+- Un análisis falla o produce resultados inesperados
+- Quiere ver qué archivos específicos tuvieron errores
+- Necesita reportar un problema con información detallada
 
 ## Limitaciones
 

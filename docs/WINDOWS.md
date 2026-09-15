@@ -1,4 +1,4 @@
-# Running Billing Reader on Windows
+# Running TransferMatcher on Windows
 
 The Linux binary cannot be renamed to `.exe`. Build the app **on a Windows
 PC**. The resulting `billing-reader.exe` is also **not self-contained**: the
@@ -7,6 +7,11 @@ machine that *runs* it still needs Tesseract and Poppler on `PATH`.
 On Windows the UI uses Fyne’s **dark** theme. Estado de Cuenta parsing
 always runs `pdftotext -layout`; the text is written to a temporary file
 instead of stdout, which some Windows Poppler builds do not handle.
+
+**Note**: TransferMatcher automatically normalizes Windows line endings (`\r\n`)
+to Unix line endings (`\n`) for proper regex matching. This ensures Transaction
+IDs are correctly extracted on Windows. See [WINDOWS_LINE_ENDINGS_FIX.md](WINDOWS_LINE_ENDINGS_FIX.md)
+for technical details.
 
 ## What you need
 
@@ -178,5 +183,6 @@ Building natively on Windows (above) is much simpler.
 | `pdftoppm not found in PATH` | Poppler `bin` is not on PATH |
 | `pdftotext not found in PATH` | Same; Estado de Cuenta needs `pdftotext.exe` |
 | Estado de Cuenta rows not recognized | The app already runs `pdftotext -layout`. On Windows it writes a temp `.txt` instead of stdout. Confirm `pdftotext -layout file.pdf` works in a Command Prompt. |
+| No matches found (Transaction IDs not extracted) | This was a known issue with Windows line endings (`\r\n`). **Fixed**: The app now automatically normalizes line endings. Rebuild with the latest code. |
 | OCR / language error | Tesseract missing, or `spa` / `eng` traineddata missing, or `TESSDATA_PREFIX` not set to `C:\msys64\ucrt64\share\tessdata` |
 | `gcc` / `pkg-config` during `go build` | MSYS2 UCRT64 `bin` not on PATH |

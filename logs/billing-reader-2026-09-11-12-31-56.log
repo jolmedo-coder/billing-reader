@@ -1,0 +1,15 @@
+time=2026-09-11T12:31:56.975-04:00 level=INFO msg="Billing Reader started" log_file=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-11-12-31-56.log
+time=2026-09-11T12:31:56.975-04:00 level=INFO msg="Log file created" path=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-11-12-31-56.log
+time=2026-09-11T12:31:56.975-04:00 level=INFO msg="System resources detected" info="16 CPUs, 5.9 GB / 23.2 GB RAM available" worker_count=11
+time=2026-09-11T12:33:00.709-04:00 level=INFO msg="Starting scan" transfers_files=1 estado_file="estado_de_cuenta_03-09-2026 6818.pdf"
+time=2026-09-11T12:33:00.709-04:00 level=INFO msg="Scanning transfer PDFs" file_count=1 workers=11
+time=2026-09-11T12:33:00.709-04:00 level=INFO msg="Starting parallel scan" file_count=1 workers=11
+time=2026-09-11T12:33:30.459-04:00 level=INFO msg="User requested scan cancellation"
+time=2026-09-11T12:33:46.109-04:00 level=INFO msg="User requested scan cancellation"
+time=2026-09-11T12:33:46.976-04:00 level=INFO msg="User requested scan cancellation"
+time=2026-09-11T12:33:47.176-04:00 level=INFO msg="User requested scan cancellation"
+time=2026-09-11T12:33:47.359-04:00 level=INFO msg="User requested scan cancellation"
+time=2026-09-11T12:33:47.543-04:00 level=INFO msg="User requested scan cancellation"
+time=2026-09-11T12:33:47.743-04:00 level=INFO msg="User requested scan cancellation"
+time=2026-09-11T12:33:54.225-04:00 level=ERROR msg="PDF processing failed" file="Image to PDF 20260806 22.53.55.pdf" error="context canceled"
+time=2026-09-11T12:33:54.225-04:00 level=WARN msg="Scan cancelled by user" processed=1 total=1 transfers_found=0

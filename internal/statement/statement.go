@@ -83,7 +83,10 @@ func runPdftotext(pdfPath string, extra []string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("reading pdftotext output for %s: %w", filepath.Base(pdfPath), err)
 		}
-		return string(data), nil
+		// Normalize line endings: Windows pdftotext outputs \r\n, but our
+		// regexes expect \n. This prevents match failures on Windows.
+		text := strings.ReplaceAll(string(data), "\r\n", "\n")
+		return text, nil
 	}
 
 	args = append(args, "-")
@@ -92,7 +95,9 @@ func runPdftotext(pdfPath string, extra []string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("pdftotext failed on %s: %w", filepath.Base(pdfPath), err)
 	}
-	return string(out), nil
+	// Normalize line endings for consistency across platforms
+	text := strings.ReplaceAll(string(out), "\r\n", "\n")
+	return text, nil
 }
 
 // ExtractInfo reads only the first and last pages of an Estado de Cuenta

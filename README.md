@@ -1,9 +1,17 @@
 # billing-reader
 
-A desktop app (Go + [Fyne](https://fyne.io/)) that scans PDF files containing
+A desktop app (Go + [Fyne](https://fyne.io/)) that scans PDF files and image files containing
 photos/screenshots of Banco Metropolitano bank-transfer SMS messages,
 extracts the transfer details via OCR + pattern matching, and lets you
 export the results to CSV or XLSX.
+
+**Features:**
+- **PDF and image file support** — process PDF files, JPG, JPEG, and PNG images
+- **Parallel OCR processing** with automatic worker pool sizing based on system resources
+- **Cancellable scans** — stop processing at any time
+- **Real-time progress tracking** and timing
+- **Comprehensive logging** to file for debugging
+- **Incremental scanning** — only new files are processed; cached results are reused
 
 It recognizes two message shapes:
 
@@ -47,28 +55,33 @@ Cuenta file**:
 
 File selection rules:
 
-- **Transfers PDFs:** You can add files individually or all PDFs from a folder.
-  - **Add Transfers PDF...** opens a file dialog for single-file selection
-    (the same control as Estado de Cuenta). Click it again to add another;
-    the app asks whether to **append** or **replace** the current list.
-  - **Add Folder...** opens a folder dialog and automatically adds all `.pdf`
-    files from that folder (non-recursive). The same append/replace dialog
-    appears if files are already selected.
-  - Scan OCRs only files that are not already in memory; removing a file
-    drops its rows without re-scanning the rest. The status bar shows the
-    count, not the filenames.
+- **Transfer files (PDFs and images):** You can add files individually or by folder.
+  - **Add Transfers PDF...** opens a file dialog for single PDF file selection.
+  - **Add Transfer Image...** opens a file dialog for single image file selection (JPG, JPEG, PNG).
+  - **Add PDFs Folder...** opens a folder dialog and automatically adds all `.pdf`
+    files from that folder (non-recursive).
+  - **Add Images Folder...** opens a folder dialog and automatically adds all image
+    files (`.jpg`, `.jpeg`, `.png`) from that folder (non-recursive).
+  - The app asks whether to **append** or **replace** the current list when files are already selected.
+  - Scan uses parallel processing with multiple workers (automatically sized
+    based on available CPU cores and RAM).
+  - Workers automatically detect file type: PDFs are rendered to images first, images are processed directly.
+  - Only files not already in memory are OCR'd; cached results are reused.
+  - Removing a file drops its rows without re-scanning the rest.
+  - The status bar shows the count, not the filenames.
   - **Manage Transfers...** lists the names in a scrollable dialog so you
     can discard one, several, or all of them.
-  - **Scan** stays disabled until at least one Transfers PDF and one
-    Estado de Cuenta are loaded. Clicking **Scan** again with the same
+  - **Scan** stays disabled until at least one transfer file and one
+    "Estado de Cuenta" are loaded. Clicking **Scan** again with the same
     files shows that there is nothing to do.
-- **Estado de Cuenta:** only one file at a time. Choosing a new file
-  **replaces** the current one (after confirmation). **Discard Estado de
-  Cuenta** removes it. As soon as a statement is selected, the app reads
+  - **Cancel** button appears during scanning to stop processing early.
+- **"Estado de Cuenta":** only one file at a time. Choosing a new file
+  **replaces** the current one (after confirmation). **Discard "Estado de
+  Cuenta"** removes it. As soon as a statement is selected, the app reads
   the first and last pages and shows **Fecha de emisión**, **Cuenta**,
   **Rango de fecha solicitado**, **Saldo anterior**, **Saldo contable**,
   and **Saldo disponible** next to the action buttons. That summary
-  updates when you replace or discard the file.
+  updates when you replace or discard the file. A timer below shows elapsed/completed time during and after scans.
 
 ## System dependencies
 
@@ -114,31 +127,50 @@ dark theme; Linux follows the system theme.
 
 In short, from the app:
 
-1. Add Transfers PDFs:
-   - Click **Add Transfers PDF...** to select a single `.pdf` file (same
-     dialog as Estado de Cuenta). To load more, click again.
-   - Click **Add Folder...** to select all PDFs from a folder at once.
-   - If Transfers files are already selected, choose **Append** or
-     **Replace all**. The status bar shows how many PDFs are loaded, not
-     their names.
-2. Use **Manage Transfers...** to discard one, several, or all Transfers
-   PDFs.
-3. Optionally click **Add/Replace Estado de Cuenta...** to load a single
+1. Add transfer files (PDFs or images):
+   - **File** → **Add Transfers PDF...** to select a single PDF file
+   - **File** → **Add Transfer Image...** to select a single image file (JPG, JPEG, PNG)
+   - **File** → **Add PDFs Folder...** to select all PDFs from a folder at once
+   - **File** → **Add Images Folder...** to select all images from a folder at once
+   - If transfer files are already selected, choose **Append** or **Replace all**
+   - The status bar shows how many files are loaded, not their names
+2. Use **File** → **Manage Transfers...** to discard one, several, or all transfer files
+3. Optionally use **Estado de Cuenta** → **Add/Replace...** to load a single
    bank statement. A new selection replaces the previous one. Header and
-   closing-balance fields appear next to the action buttons. Use
-   **Discard Estado de Cuenta** to remove it.
-4. Click **Scan** (enabled only when at least one Transfers PDF and one
-   Estado de Cuenta are loaded). New Transfers PDFs are rasterized and
+   closing-balance fields appear in the UI. Use **Estado de Cuenta** → **Discard**
+   to remove it.
+4. Click **Scan** → **Start** (enabled only when at least one transfer file and one
+   "Estado de Cuenta" are loaded). The app automatically uses multiple CPU
+   cores for parallel processing. New Transfers PDFs are rasterized and
    OCR'd; files already scanned stay in memory. The statement is
-   text-extracted and parsed. If you click **Scan** again with the same
-   files, a message says there is nothing to do.
-5. Review the table: only Transfers rows appear. Matches are bold green.
-   **PageTr** is the page in the Transfers PDF; **PageEC** is the page in
-   the Estado de Cuenta for a match. The Source PDF column shows the
+   text-extracted and parsed. If you click **Scan → Start** again with the same
+   files, a message says there is nothing to do. Click **Scan → Cancel** during
+   processing to stop early.
+5. After scanning completes, a summary dialog shows duration, file counts,
+   and match statistics. Use **Help → View Logs** (or click **View Logs** in
+   the summary dialog) to see detailed logs.
+6. Review the table: only Transfers rows appear. Matches are bold green.
+   **PageTr** is the page in the transfer file; **PageEC** is the page in
+   the "Estado de Cuenta" for a match. The Source PDF column shows the
    filename; hover it to see the full path.
    Duplicate transaction IDs across overlapping screenshots are de-duplicated.
-6. Pick **Matched** or **Transfers only**, then **Export CSV...** or
-   **Export XLSX...**.
+7. Use **Export** menu to select **Matched** or **Transfers only**, then
+   **Export CSV...** or **Export XLSX...**.
+
+## Logging
+
+The app logs detailed information to `./logs/billing-reader-YYYY-MM-DD-HH-MM-SS.log`
+in the same directory as the executable. Logs include:
+
+- Session start and system resource detection
+- File selection and scan events
+- Per-file processing status and timing
+- Errors and warnings
+- Match statistics and completion summary
+
+Use **Help → View Logs** from the menu or click **View Logs** in the post-scan
+summary dialog to open the log file. Logs are useful for troubleshooting
+failed scans or understanding which files had issues.
 
 ## Running tests
 

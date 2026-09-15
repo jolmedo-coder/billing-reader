@@ -193,7 +193,7 @@ func TestParseInfo_Empty(t *testing.T) {
 
 func TestStatementInfoDisplay(t *testing.T) {
 	empty := model.StatementInfo{}
-	if empty.Display() != "No Estado de Cuenta loaded." {
+	if empty.Display() != "No \"Estado de Cuenta\" loaded." {
 		t.Errorf("empty Display() = %q", empty.Display())
 	}
 	info := ParseInfo(sampleHeaderFooter)
@@ -201,7 +201,7 @@ func TestStatementInfoDisplay(t *testing.T) {
 	for _, want := range []string{
 		"Fecha de emisión: 11/08/2026",
 		"Cuenta: 0525045000146818",
-		"Rango de fecha solicitado: 01-08-2026 - 10-08-2026",
+		"Rango de fechas: 01-08-2026 - 10-08-2026",
 		"Saldo anterior: $ 1.712.108,18",
 		"Saldo contable: $ 4.169.131,16",
 		"Saldo disponible: $ 4.169.131,16",

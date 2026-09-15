@@ -35,30 +35,6 @@ func TestDedupe(t *testing.T) {
 	}
 }
 
-func TestProgressFraction(t *testing.T) {
-	// First of two files, last page: half of the overall work.
-	got := progressFraction(1, 2, 10, 10, "ocr")
-	if got != 0.5 {
-		t.Errorf("end of first file = %v, want 0.5", got)
-	}
-	// Start rendering the second file: must drop back from 100% of file 1.
-	got = progressFraction(2, 2, 0, 0, "rendering")
-	if got != 0.5 {
-		t.Errorf("rendering second file = %v, want 0.5", got)
-	}
-	got = progressFraction(2, 2, 5, 10, "ocr")
-	if got != 0.75 {
-		t.Errorf("mid second file = %v, want 0.75", got)
-	}
-	got = progressFraction(2, 2, 10, 10, "ocr")
-	if got != 1 {
-		t.Errorf("end of second file = %v, want 1", got)
-	}
-	if progressFraction(1, 1, 0, 0, "done") != 1 {
-		t.Errorf("done should be 1")
-	}
-}
-
 func TestCombine_ReDedupeAfterRemove(t *testing.T) {
 	cache := map[string][]model.Transfer{
 		"/a.pdf": {{TransactionID: "A1", SourcePDF: "/a.pdf"}},

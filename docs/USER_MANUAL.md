@@ -1,6 +1,6 @@
-# Billing Reader — User Manual
+# TransferMatcher — User Manual
 
-This guide explains how to use Billing Reader to extract bank transfers from
+This guide explains how to use TransferMatcher to extract bank transfers from
 SMS screenshot PDFs and compare them with a bank statement (*Estado de
 Cuenta*).
 
@@ -8,7 +8,7 @@ For build instructions and technical details, see [README.md](../README.md).
 
 ## What the app does
 
-Billing Reader reads two kinds of PDF:
+TransferMatcher reads two kinds of PDF:
 
 1. **Transfers PDFs** — photos or screenshots of Banco Metropolitano SMS
    messages. The app OCRs each page and extracts transfer details (date,
@@ -26,7 +26,7 @@ Cuenta file**, using the transaction code (`Nro. Transaccion` vs
 Build and run:
 
 ```bash
-go build -o billing-reader ./cmd/billing-reader
+go build -o TransferMatcher ./cmd/billing-reader
 ./billing-reader
 ```
 
@@ -91,16 +91,33 @@ file refreshes that summary; discarding it clears it.
 ## Scanning
 
 **Scan** stays disabled until at least one Transfers PDF **and** one
-Estado de Cuenta file are loaded.
+"Estado de Cuenta" file are loaded.
 
 Click **Scan**. The app:
 
-1. Renders and OCRs each Transfers PDF that is not already in memory.
+1. **Uses parallel processing** with multiple workers to speed up OCR.
+   The number of workers is automatically determined based on your system's
+   CPU cores and available memory.
+2. Renders and OCRs each Transfers PDF that is not already in memory.
    Files scanned earlier are reused; only newly added files are processed.
-2. Extracts the Estado de Cuenta rows.
-3. Matches transfers to statement rows by transaction code.
+3. Extracts the "Estado de Cuenta" rows.
+4. Matches transfers to statement rows by transaction code.
 
-If you click **Scan** again and the Transfers list and Estado de Cuenta
+**During scanning:**
+- Progress shows "Processing PDFs: X of Y complete, Z in progress"
+- A timer below the "Estado de Cuenta" summary shows elapsed time
+- Click **Cancel** to stop processing early (partial results are kept)
+
+**After scanning:**
+- Timer shows "✓ Completed in Xm Ys"
+- A summary dialog appears with:
+  - Total duration
+  - Number of files processed
+  - Total transfers found
+  - Match statistics (matched vs. transfers-only)
+  - **View Logs** button to inspect detailed logs
+
+If you click **Scan** again and the Transfers list and "Estado de Cuenta"
 file have not changed, a message explains that there is nothing to do:
 that scan and comparison have already been done.
 
@@ -155,6 +172,26 @@ Choose a destination path in the save dialog. The default names are
 5. Export the set you need.
 6. To compare a different day: replace the statement **or** replace/
    discard Transfers files, then **Scan** again.
+
+## Logs and Troubleshooting
+
+The app writes detailed logs to `./logs/billing-reader-YYYY-MM-DD-HH-MM-SS.log`
+in the same directory as the executable. Logs include:
+
+- System resource detection (CPU cores, RAM)
+- File selection events
+- Scan progress for each PDF
+- Any errors or failures
+- Completion statistics
+
+**To view logs:**
+- Click **View Logs** in the post-scan summary dialog
+- Or select **Help → View Logs** from the menu bar
+
+Logs are especially useful when:
+- A scan fails or produces unexpected results
+- You want to see which specific files had errors
+- You need to report an issue with detailed information
 
 ## Limitations
 
