@@ -33,7 +33,9 @@ import (
 
 var (
 	reAnchor         = regexp.MustCompile(`\[VENCTO-(\d{2}/\d{2}/\d{4})\]|\[cod_origen:\d+\]`)
-	reCodeAmountLine = regexp.MustCompile(`(?m)^[ \t]*([A-Z0-9]{6,20})[ \t]+.*?\$[ \t]*([\d.,]+)[ \t]*$`)
+	reCodeLine       = regexp.MustCompile(`(?m)^[ \t]*([A-Z0-9]{10,20})(?:[ \t]+|$)`)
+	reImporteYMoneda = regexp.MustCompile(`(?i)IMPORTE\s+Y\s+MONEDA\s+A\s+TRANSFERIR:\s*([\d.,]+)`)
+	reImporteDash    = regexp.MustCompile(`(?i)Importe-([\d.,]+)`)
 
 	reIssued    = regexp.MustCompile(`Fecha de emisi[oó]n:\s*(\d{1,2}/\d{1,2}/\d{4})`)
 	reAccount   = regexp.MustCompile(`Cuenta:\s+(\d{10,})`)
@@ -153,17 +155,52 @@ func ParseText(text, sourcePDF string) []model.StatementEntry {
 			date = text[m[2]:m[3]]
 		}
 
-		cm := reCodeAmountLine.FindStringSubmatch(window)
-		if cm == nil {
-			// No recognizable Referencia+Movimientos line found for this
-			// anchor; skip rather than emit a bogus record.
+		// Extract amount from Observaciones column first.
+		// Try "IMPORTE Y MONEDA A TRANSFERIR: XXXX.XX" format (VENCTO entries)
+		amountMatch := reImporteYMoneda.FindStringSubmatch(window)
+		if amountMatch == nil {
+			// Try "Importe-XXXX.XX" format (cod_origen entries)
+			amountMatch = reImporteDash.FindStringSubmatch(window)
+		}
+		if amountMatch == nil {
+			// No amount found in either format; skip this entry.
+			continue
+		}
+
+		// Extract transaction code (Referencia) - search all potential matches
+		codeMatches := reCodeLine.FindAllStringSubmatch(window, -1)
+		if len(codeMatches) == 0 {
+			// No recognizable Referencia code found for this anchor; skip.
+			continue
+		}
+
+		// Find the first code that contains at least one digit
+		// (to avoid matching pure-word strings like "TRANSFERENCIA")
+		var code string
+		for _, match := range codeMatches {
+			candidate := match[1]
+			hasDigit := false
+			for _, r := range candidate {
+				if r >= '0' && r <= '9' {
+					hasDigit = true
+					break
+				}
+			}
+			if hasDigit {
+				code = candidate
+				break
+			}
+		}
+
+		if code == "" {
+			// No valid code found
 			continue
 		}
 
 		entries = append(entries, model.StatementEntry{
-			Referencia: cm[1],
+			Referencia: code,
 			Date:       date,
-			Amount:     normalizeAmount(cm[2]),
+			Amount:     amountMatch[1], // Already in correct format (e.g., "39000.00")
 			SourcePDF:  sourcePDF,
 			SourcePage: pageOf(start),
 		})

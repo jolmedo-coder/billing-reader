@@ -28,6 +28,7 @@ import (
 	"github.com/jolmedo/billing-reader/internal/resources"
 	"github.com/jolmedo/billing-reader/internal/scan"
 	"github.com/jolmedo/billing-reader/internal/statement"
+	"github.com/jolmedo/billing-reader/internal/version"
 )
 
 // Run builds and shows the main application window, blocking until it is
@@ -123,23 +124,25 @@ func (s *appState) buildUI() fyne.CanvasObject {
 
 	s.summaryLabel = widget.NewLabel("")
 	s.summaryLabel.Wrapping = fyne.TextWrapWord
-	s.summaryLabel.Alignment = fyne.TextAlignLeading
+	s.summaryLabel.Alignment = fyne.TextAlignTrailing
 	s.updateSummaryLabel()
 
 	s.timerLabel = widget.NewLabel("")
 	s.timerLabel.Hide()
 
-	// Estado de Cuenta info and timer box
+	// Estado de Cuenta info and timer box (right sidebar)
 	infoBox := container.NewVBox(s.summaryLabel, s.timerLabel)
 
+	// Status bar (top)
 	statusBar := container.NewVBox(s.statusLabel, s.progress)
 
-	topBar := container.NewVBox(infoBox, statusBar)
-
+	// Layout: status bar on top, EC info on right, table in center
 	return container.NewBorder(
-		topBar,
-		nil, nil, nil,
-		s.table,
+		statusBar,  // top
+		nil,        // bottom
+		nil,        // left
+		infoBox,    // right (EC data sidebar)
+		s.table,    // center
 	)
 }
 
@@ -257,10 +260,13 @@ func (s *appState) onViewLogs() {
 func (s *appState) onAbout() {
 	content := widget.NewLabel(
 		"TransferMatcher\n\n" +
+			"Version: " + version.Version + "\n" +
+			"Branch: " + version.GitBranch + "\n" +
+			"Commit: " + version.GitCommit + "\n" +
+			"Built: " + version.BuildDate + "\n\n" +
 			"Author: Jorge Olmedo\n" +
 			"Company: Freelance\n" +
-			"Tech: Golang\n" +
-			"Release: 1.0\n" +
+			"Tech: Desktop Application with Golang\n" +
 			"Year: 2026")
 	content.Alignment = fyne.TextAlignCenter
 

@@ -93,7 +93,7 @@ func TestParseText(t *testing.T) {
 	want := []model.StatementEntry{
 		{Referencia: "MM604W2KUM987", Date: "02/08/2026", Amount: "39000.00", SourcePDF: "estado.pdf", SourcePage: 1},
 		{Referencia: "MM604W6KQX987", Date: "03/08/2026", Amount: "4140.00", SourcePDF: "estado.pdf", SourcePage: 1},
-		{Referencia: "MM604X6NHV987", Date: "11/08/2026", Amount: "4563.20", SourcePDF: "estado.pdf", SourcePage: 2},
+		{Referencia: "MM604X6NHV987", Date: "11/08/2026", Amount: "4600.00", SourcePDF: "estado.pdf", SourcePage: 2},
 		{Referencia: "KW601HNVLR999", Date: "", Amount: "2420.00", SourcePDF: "estado.pdf", SourcePage: 2},
 		{Referencia: "98026A3358602", Date: "", Amount: "1765.76", SourcePDF: "estado.pdf", SourcePage: 2},
 	}

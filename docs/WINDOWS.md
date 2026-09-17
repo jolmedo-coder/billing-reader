@@ -148,9 +148,22 @@ In VSCode’s terminal, or in **MSYS2 UCRT64** (where `C:\Users\...` is
 
 ```
 cd path\to\billing-reader
-go build -o billing-reader.exe ./cmd/billing-reader
-.\billing-reader.exe
+go build -o TransferMatcher.exe ./cmd/billing-reader
+.\TransferMatcher.exe
 ```
+
+**Recommended: Build with version information:**
+
+Use the `build.bat` script to automatically inject git version information
+(tag, branch, commit hash, build date) into the About dialog:
+
+```
+cd path\to\billing-reader
+build.bat
+.\TransferMatcher.exe
+```
+
+This information is displayed in **Help → About TransferMatcher**.
 
 The first build downloads Go modules and needs internet. If `go build`
 cannot find `gcc` or `pkg-config`, that terminal does not see

@@ -1,0 +1,86 @@
+time=2026-09-17T19:27:44.859-04:00 level=INFO msg="TransferMatcher started" log_file=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-17-19-27-44.log
+time=2026-09-17T19:27:44.859-04:00 level=INFO msg="Log file created" path=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-17-19-27-44.log
+time=2026-09-17T19:27:44.859-04:00 level=INFO msg="System resources detected" info="16 CPUs, 7.3 GB / 23.2 GB RAM available" worker_count=13
+time=2026-09-17T19:29:38.558-04:00 level=INFO msg="Starting scan" transfers_files=79 estado_file="estado_de_cuenta_03-09-2026 6818.pdf"
+time=2026-09-17T19:29:38.558-04:00 level=INFO msg="Scanning transfer PDFs" file_count=79 workers=13
+time=2026-09-17T19:29:38.558-04:00 level=INFO msg="Starting parallel scan" file_count=79 workers=13
+time=2026-09-17T19:29:46.755-04:00 level=INFO msg="File processed successfully" worker_id=3 file="Image to PDF 20260802 19.57.21.pdf" transfers_found=1
+time=2026-09-17T19:30:01.163-04:00 level=INFO msg="File processed successfully" worker_id=9 file="Image to PDF 20260804 19.04.35.pdf" transfers_found=11
+time=2026-09-17T19:30:03.302-04:00 level=INFO msg="File processed successfully" worker_id=4 file="Image to PDF 20260805 20.08.54.pdf" transfers_found=8
+time=2026-09-17T19:30:11.795-04:00 level=INFO msg="File processed successfully" worker_id=9 file=PDFReader_20260802_0408.pdf transfers_found=29
+time=2026-09-17T19:30:16.743-04:00 level=INFO msg="File processed successfully" worker_id=6 file="Image to PDF 20260803 16.51.26.pdf" transfers_found=4
+time=2026-09-17T19:31:01.586-04:00 level=INFO msg="File processed successfully" worker_id=2 file="Image to PDF 20260810 09.08.22.pdf" transfers_found=23
+time=2026-09-17T19:31:03.831-04:00 level=INFO msg="File processed successfully" worker_id=0 file="Image to PDF 20260801 20.44.39.pdf" transfers_found=23
+time=2026-09-17T19:31:10.610-04:00 level=INFO msg="File processed successfully" worker_id=8 file="Image to PDF 20260813 22.20.50.pdf" transfers_found=51
+time=2026-09-17T19:31:14.271-04:00 level=INFO msg="File processed successfully" worker_id=11 file="Image to PDF 20260806 22.53.55.pdf" transfers_found=21
+time=2026-09-17T19:31:14.687-04:00 level=INFO msg="File processed successfully" worker_id=10 file="Image to PDF 20260807 23.21.12.pdf" transfers_found=35
+time=2026-09-17T19:31:15.215-04:00 level=INFO msg="File processed successfully" worker_id=9 file="T MF 1608.pdf" transfers_found=31
+time=2026-09-17T19:31:26.520-04:00 level=INFO msg="File processed successfully" worker_id=7 file="Image to PDF 20260810 22.24.24.pdf" transfers_found=57
+time=2026-09-17T19:31:30.201-04:00 level=INFO msg="File processed successfully" worker_id=6 file="T MF 1708.pdf" transfers_found=38
+time=2026-09-17T19:31:32.054-04:00 level=INFO msg="File processed successfully" worker_id=1 file="Image to PDF 20260808 22.56.42.pdf" transfers_found=56
+time=2026-09-17T19:31:46.678-04:00 level=INFO msg="File processed successfully" worker_id=3 file="Image to PDF 20260815 23.09.07.pdf" transfers_found=42
+time=2026-09-17T19:31:57.904-04:00 level=INFO msg="File processed successfully" worker_id=4 file=PDFReader_20260802_0725.pdf transfers_found=4
+time=2026-09-17T19:32:15.287-04:00 level=INFO msg="File processed successfully" worker_id=12 file="Image to PDF 20260811 23.13.39.pdf" transfers_found=50
+time=2026-09-17T19:32:43.393-04:00 level=INFO msg="File processed successfully" worker_id=5 file="Image to PDF 20260815 18.37.52.pdf" transfers_found=6
+time=2026-09-17T19:33:05.750-04:00 level=INFO msg="File processed successfully" worker_id=0 file="T MF 1908.pdf" transfers_found=1
+time=2026-09-17T19:33:16.320-04:00 level=INFO msg="File processed successfully" worker_id=7 file="T MF 2408.pdf" transfers_found=54
+time=2026-09-17T19:33:28.407-04:00 level=INFO msg="File processed successfully" worker_id=2 file="T MF 1808.pdf" transfers_found=8
+time=2026-09-17T19:33:29.348-04:00 level=INFO msg="File processed successfully" worker_id=12 file="T MUSEO 1808.pdf" transfers_found=28
+time=2026-09-17T19:33:32.317-04:00 level=INFO msg="File processed successfully" worker_id=8 file="T MF 2008.pdf" transfers_found=40
+time=2026-09-17T19:33:56.518-04:00 level=INFO msg="File processed successfully" worker_id=4 file="T MUSEO 1708.pdf" transfers_found=30
+time=2026-09-17T19:34:08.680-04:00 level=INFO msg="File processed successfully" worker_id=8 file=Transf.pdf transfers_found=27
+time=2026-09-17T19:34:11.390-04:00 level=INFO msg="File processed successfully" worker_id=11 file="T MF 2108.pdf" transfers_found=47
+time=2026-09-17T19:34:16.309-04:00 level=INFO msg="File processed successfully" worker_id=9 file="T MF 2308.pdf" transfers_found=44
+time=2026-09-17T19:34:17.336-04:00 level=INFO msg="File processed successfully" worker_id=5 file="T MUSEO 2108.pdf" transfers_found=33
+time=2026-09-17T19:34:18.077-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7706.png transfers_found=3
+time=2026-09-17T19:34:19.283-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7707.png transfers_found=3
+time=2026-09-17T19:34:19.878-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7708.png transfers_found=3
+time=2026-09-17T19:34:20.985-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7709.png transfers_found=4
+time=2026-09-17T19:34:21.896-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7710.png transfers_found=4
+time=2026-09-17T19:34:23.724-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7711.png transfers_found=4
+time=2026-09-17T19:34:24.654-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7712.png transfers_found=4
+time=2026-09-17T19:34:25.572-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7713.png transfers_found=4
+time=2026-09-17T19:34:26.271-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7714.png transfers_found=4
+time=2026-09-17T19:34:27.103-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7715.png transfers_found=4
+time=2026-09-17T19:34:27.549-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7716.jpeg transfers_found=3
+time=2026-09-17T19:34:28.240-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7717.jpeg transfers_found=0
+time=2026-09-17T19:34:29.258-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7728.png transfers_found=3
+time=2026-09-17T19:34:30.230-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7729.png transfers_found=4
+time=2026-09-17T19:34:32.042-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7730.png transfers_found=4
+time=2026-09-17T19:34:32.565-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7731.png transfers_found=4
+time=2026-09-17T19:34:33.736-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7732.png transfers_found=3
+time=2026-09-17T19:34:34.146-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7733.png transfers_found=3
+time=2026-09-17T19:34:34.682-04:00 level=INFO msg="File processed successfully" worker_id=2 file="T MUSEO 2608.pdf" transfers_found=37
+time=2026-09-17T19:34:35.369-04:00 level=INFO msg="File processed successfully" worker_id=0 file="T MUSEO 2208.pdf" transfers_found=32
+time=2026-09-17T19:34:35.512-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7734.png transfers_found=3
+time=2026-09-17T19:34:35.729-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7735.png transfers_found=4
+time=2026-09-17T19:34:36.198-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7739.jpeg transfers_found=1
+time=2026-09-17T19:34:36.392-04:00 level=INFO msg="File processed successfully" worker_id=2 file=IMG_7736.png transfers_found=4
+time=2026-09-17T19:34:37.020-04:00 level=INFO msg="File processed successfully" worker_id=0 file=IMG_7737.png transfers_found=4
+time=2026-09-17T19:34:37.259-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7738.png transfers_found=4
+time=2026-09-17T19:34:38.775-04:00 level=INFO msg="File processed successfully" worker_id=2 file=IMG_7770.png transfers_found=4
+time=2026-09-17T19:34:38.855-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7740.jpeg transfers_found=0
+time=2026-09-17T19:34:39.888-04:00 level=INFO msg="File processed successfully" worker_id=0 file=IMG_7771.png transfers_found=3
+time=2026-09-17T19:34:40.183-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7772.png transfers_found=3
+time=2026-09-17T19:34:41.117-04:00 level=INFO msg="File processed successfully" worker_id=2 file=IMG_7773.png transfers_found=4
+time=2026-09-17T19:34:41.132-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7774.png transfers_found=3
+time=2026-09-17T19:34:41.831-04:00 level=INFO msg="File processed successfully" worker_id=0 file=IMG_7775.png transfers_found=3
+time=2026-09-17T19:34:42.022-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7776.png transfers_found=4
+time=2026-09-17T19:34:42.957-04:00 level=INFO msg="File processed successfully" worker_id=2 file=IMG_7777.png transfers_found=3
+time=2026-09-17T19:34:43.016-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7778.png transfers_found=4
+time=2026-09-17T19:34:43.395-04:00 level=INFO msg="File processed successfully" worker_id=0 file=IMG_7779.png transfers_found=3
+time=2026-09-17T19:34:44.558-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7780.jpeg transfers_found=0
+time=2026-09-17T19:34:45.517-04:00 level=INFO msg="File processed successfully" worker_id=5 file=IMG_7573.png transfers_found=3
+time=2026-09-17T19:34:45.908-04:00 level=INFO msg="File processed successfully" worker_id=0 file=IMG_7574.png transfers_found=4
+time=2026-09-17T19:34:46.088-04:00 level=INFO msg="File processed successfully" worker_id=9 file=IMG_7575.jpeg transfers_found=2
+time=2026-09-17T19:34:46.719-04:00 level=INFO msg="File processed successfully" worker_id=2 file=IMG_7572.jpeg transfers_found=0
+time=2026-09-17T19:34:49.811-04:00 level=INFO msg="File processed successfully" worker_id=7 file="T MUSEO 2508.pdf" transfers_found=31
+time=2026-09-17T19:34:51.236-04:00 level=INFO msg="File processed successfully" worker_id=1 file="T MF 2608.pdf" transfers_found=6
+time=2026-09-17T19:34:55.554-04:00 level=INFO msg="File processed successfully" worker_id=6 file="T MF 2508.pdf" transfers_found=67
+time=2026-09-17T19:35:01.201-04:00 level=INFO msg="File processed successfully" worker_id=3 file="T MF 2708.pdf" transfers_found=6
+time=2026-09-17T19:35:04.475-04:00 level=INFO msg="File processed successfully" worker_id=11 file=transferencias.pdf transfers_found=19
+time=2026-09-17T19:35:08.616-04:00 level=INFO msg="File processed successfully" worker_id=10 file="T MF 2208.pdf" transfers_found=11
+time=2026-09-17T19:35:08.892-04:00 level=INFO msg="File processed successfully" worker_id=12 file="Transf 9 agosto.pdf" transfers_found=40
+time=2026-09-17T19:35:09.494-04:00 level=INFO msg="File processed successfully" worker_id=4 file="transferencia 13 ag.pdf" transfers_found=38
+time=2026-09-17T19:35:57.553-04:00 level=INFO msg="File processed successfully" worker_id=8 file=transferencia.pdf transfers_found=54
+time=2026-09-17T19:35:57.559-04:00 level=INFO msg="Scan completed" files_processed=79 files_failed=0 transfers_found=1267

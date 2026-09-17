@@ -105,9 +105,34 @@ the cgo dependency) before building or running:
 
 ## Building
 
+### Quick Build (Without Version Info)
+
 ```bash
-go build -o billing-reader ./cmd/billing-reader
+go build -o TransferMatcher ./cmd/billing-reader
 ```
+
+### Recommended Build (With Git Version Info)
+
+Use the provided build script to automatically inject git version information
+(tag, branch, commit hash, and build date) into the About dialog:
+
+**Linux/macOS:**
+```bash
+./build.sh
+```
+
+**Windows:**
+```batch
+build.bat
+```
+
+The build script automatically:
+- Detects the latest git tag (or uses `v0.1.0` if none exists)
+- Captures the current branch and commit hash
+- Records the build date and time
+- Embeds all this information using Go's `-ldflags` at build time
+
+This information is displayed in **Help → About TransferMatcher**.
 
 ## Running
 
