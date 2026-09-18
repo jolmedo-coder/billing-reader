@@ -1,8 +1,0 @@
-time=2026-09-12T14:23:03.732-04:00 level=INFO msg="TransferMatcher started" log_file=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-12-14-23-03.log
-time=2026-09-12T14:23:03.732-04:00 level=INFO msg="Log file created" path=/home/jolmedo/VSCodeProjects/golang/billing-reader/logs/billing-reader-2026-09-12-14-23-03.log
-time=2026-09-12T14:23:03.732-04:00 level=INFO msg="System resources detected" info="16 CPUs, 5.1 GB / 23.2 GB RAM available" worker_count=9
-time=2026-09-12T14:23:39.833-04:00 level=INFO msg="Starting scan" transfers_files=1 estado_file="Transf 9 agosto.pdf"
-time=2026-09-12T14:23:39.833-04:00 level=INFO msg="Scanning transfer PDFs" file_count=1 workers=9
-time=2026-09-12T14:23:39.833-04:00 level=INFO msg="Starting parallel scan" file_count=1 workers=9
-time=2026-09-12T14:23:40.548-04:00 level=INFO msg="File processed successfully" worker_id=4 file=IMG_7706.png transfers_found=3
-time=2026-09-12T14:23:40.634-04:00 level=INFO msg="Scan completed" files_processed=1 files_failed=0 transfers_found=3
