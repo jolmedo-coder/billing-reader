@@ -1,8 +1,11 @@
 # Built app (Linux binary and Windows build)
-./TransferMatcher
+TransferMatcher
 
 # Sample / working PDFs (bank statements and SMS screenshots)
 /PDFs/
+
+# Sample logs
+/logs/  
 
 # Exports from the app
 *.csv
