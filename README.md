@@ -12,6 +12,7 @@ export the results to CSV or XLSX.
 - **Real-time progress tracking** and timing
 - **Comprehensive logging** to file for debugging
 - **Incremental scanning** — only new files are processed; cached results are reused
+- **Estado de Cuenta reports** — analyze bank statement data with built-in reports for debits and large transactions
 
 It recognizes two message shapes:
 
@@ -181,6 +182,10 @@ In short, from the app:
    Duplicate transaction IDs across overlapping screenshots are de-duplicated.
 7. Use **Export** menu to select **Matched** or **Transfers only**, then
    **Export CSV...** or **Export XLSX...**.
+8. Use **Reports** menu to analyze Estado de Cuenta data:
+   - **Debits (Movimiento < 0)** - Shows all negative transactions (outgoing payments)
+   - **Large Transactions (>= $15,000)** - Shows all transactions of $15,000 or more
+   - Reports automatically update when a new Estado de Cuenta file is loaded
 
 ## Logging
 

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -56,7 +57,11 @@ func Run() {
 	w := a.NewWindow("TransferMatcher")
 	w.Resize(fyne.NewSize(1400, 700))
 
-	state := &appState{window: w}
+	state := &appState{
+		window:        w,
+		viewMode:      "transfers", // Default view
+		transferCache: make(map[string][]model.Transfer),
+	}
 	w.SetContent(state.buildUI())
 
 	// Set up menu bar
@@ -68,9 +73,10 @@ func Run() {
 // displayRow is one row shown in the results table: a Transfer, colored/bold
 // if it was matched in the Estado de Cuenta file.
 type displayRow struct {
-	values     []string
-	sourcePath string // full path; the Source PDF column shows only the basename
-	matched    bool
+	values         []string
+	sourcePath     string                  // full path; the Source PDF column shows only the basename
+	matched        bool
+	statementEntry *model.StatementEntry   // for Reports view - stores full entry with Observaciones
 }
 
 type appState struct {
@@ -81,6 +87,9 @@ type appState struct {
 	matchResult      match.Result
 	displayRows      []displayRow
 
+	// View mode: "transfers", "debits", "large"
+	viewMode string
+
 	selectedPDF       []string
 	transferCache     map[string][]model.Transfer // full path -> rows from that PDF
 	selectedStatement string
@@ -89,6 +98,7 @@ type appState struct {
 	lastTransfersDir  string
 	lastScanPDFs      []string
 	lastScanStatement string
+	scanUpToDate      bool // true if current files match last scan (disable scan button)
 
 	// Scan state
 	cancelScan    context.CancelFunc
@@ -103,6 +113,8 @@ type appState struct {
 	exportTransfersItem *fyne.MenuItem
 	exportCSVItem       *fyne.MenuItem
 	exportXLSXItem      *fyne.MenuItem
+	reportDebitsItem    *fyne.MenuItem
+	reportLargeItem     *fyne.MenuItem
 
 	// Export state
 	exportCategory string // "matched" or "transfers-only"
@@ -131,18 +143,21 @@ func (s *appState) buildUI() fyne.CanvasObject {
 	s.timerLabel.Hide()
 
 	// Estado de Cuenta info and timer box (right sidebar)
-	infoBox := container.NewVBox(s.summaryLabel, s.timerLabel)
+	// Add padding to prevent scrollbar overlap
+	infoBox := container.NewPadded(
+		container.NewVBox(s.summaryLabel, s.timerLabel),
+	)
 
 	// Status bar (top)
 	statusBar := container.NewVBox(s.statusLabel, s.progress)
 
 	// Layout: status bar on top, EC info on right, table in center
 	return container.NewBorder(
-		statusBar,  // top
-		nil,        // bottom
-		nil,        // left
-		infoBox,    // right (EC data sidebar)
-		s.table,    // center
+		statusBar, // top
+		nil,       // bottom
+		nil,       // left
+		infoBox,   // right (EC data sidebar)
+		s.table,   // center
 	)
 }
 
@@ -208,7 +223,21 @@ func (s *appState) setupMenu() {
 		fyne.NewMenuItem("About", s.onAbout),
 	)
 
-	mainMenu := fyne.NewMainMenu(fileMenu, estadoMenu, scanMenu, exportMenu, helpMenu)
+	// Reports menu
+	s.reportDebitsItem = fyne.NewMenuItem("Debits (Movimiento < 0)", s.onReportDebits)
+	s.reportDebitsItem.Disabled = true
+
+	s.reportLargeItem = fyne.NewMenuItem("Large Transactions (>= $15,000)", s.onReportLargeTransactions)
+	s.reportLargeItem.Disabled = true
+
+	reportsMenu := fyne.NewMenu("Reports",
+		s.reportDebitsItem,
+		s.reportLargeItem,
+		fyne.NewMenuItemSeparator(),
+		fyne.NewMenuItem("Show Transfers", s.onShowTransfers),
+	)
+
+	mainMenu := fyne.NewMainMenu(fileMenu, estadoMenu, scanMenu, exportMenu, reportsMenu, helpMenu)
 	s.window.SetMainMenu(mainMenu)
 }
 
@@ -271,6 +300,111 @@ func (s *appState) onAbout() {
 	content.Alignment = fyne.TextAlignCenter
 
 	dialog.ShowCustom("About TransferMatcher", "Close", content, s.window)
+}
+
+// showEntryDetails displays a dialog with full details for an Estado de Cuenta entry.
+func (s *appState) showEntryDetails(entry model.StatementEntry) {
+	// Create header section with entry details
+	headerText := fmt.Sprintf(
+		"═════════════════════════════════════════\n"+
+			"ESTADO DE CUENTA ENTRY DETAILS\n"+
+			"═════════════════════════════════════════\n\n"+
+			"Referencia (Transaction ID):\n  %s\n\n"+
+			"Date (from VENCTO):\n  %s\n\n"+
+			"Amount:\n  %s\n\n"+
+			"Source PDF:\n  %s\n\n"+
+			"Page:\n  %d\n\n"+
+			"─────────────────────────────────────────\n"+
+			"Full Observaciones Text:",
+		entry.Referencia,
+		ifEmpty(entry.Date, "(not set)"),
+		entry.Amount,
+		entry.SourcePDF,
+		entry.SourcePage,
+	)
+
+	headerLabel := widget.NewLabel(headerText)
+	headerLabel.Wrapping = fyne.TextWrapWord
+
+	// Create Observaciones label with wrapping
+	obsLabel := widget.NewLabel(entry.Observaciones)
+	obsLabel.Wrapping = fyne.TextWrapWord
+
+	// Wrap Observaciones in a padded container for left indentation
+	obsPadded := container.NewPadded(obsLabel)
+
+	// Combine header and padded Observaciones
+	content := container.NewVBox(headerLabel, obsPadded)
+
+	// Make it scrollable for very long content
+	scroll := container.NewVScroll(content)
+	scroll.SetMinSize(fyne.NewSize(600, 400))
+
+	dialog.ShowCustom("Entry Details", "Close", scroll, s.window)
+}
+
+// showTransferDetails displays a dialog with full details for a transfer entry.
+func (s *appState) showTransferDetails(transfer model.Transfer) {
+	// Determine match status
+	matchStatus := "⚠️  NOT MATCHED"
+	if transfer.TransactionID != "" {
+		txID := strings.ToUpper(strings.TrimSpace(transfer.TransactionID))
+		// Build matched IDs set
+		matchedIDs := make(map[string]bool)
+		for _, m := range s.matchResult.Matched {
+			matchedIDs[strings.ToUpper(strings.TrimSpace(m.TransactionID))] = true
+		}
+		if matchedIDs[txID] {
+			matchStatus = "✅ MATCHED with Estado de Cuenta"
+		}
+	}
+
+	// Format page numbers
+	pageEC := "(not matched)"
+	if transfer.StatementPage > 0 {
+		pageEC = strconv.Itoa(transfer.StatementPage)
+	}
+
+	// Format the content
+	details := fmt.Sprintf(
+		"═════════════════════════════════════════\n"+
+			"TRANSFER DETAILS\n"+
+			"═════════════════════════════════════════\n\n"+
+			"Status:\n  %s\n\n"+
+			"Transaction ID:\n  %s\n\n"+
+			"Date:\n  %s\n\n"+
+			"Phone:\n  %s\n\n"+
+			"Account:\n  %s\n\n"+
+			"Amount:\n  %s\n\n"+
+			"Source File:\n  %s\n\n"+
+			"Pages:\n  Transfer: %d | Estado de Cuenta: %s",
+		matchStatus,
+		ifEmpty(transfer.TransactionID, "(not extracted)"),
+		transfer.Date,
+		ifEmpty(transfer.Phone, "(not set)"),
+		transfer.Account,
+		transfer.Amount,
+		transfer.SourcePDF,
+		transfer.SourcePage,
+		pageEC,
+	)
+
+	content := widget.NewLabel(details)
+	content.Wrapping = fyne.TextWrapWord
+
+	// Make it scrollable for very long content
+	scroll := container.NewVScroll(content)
+	scroll.SetMinSize(fyne.NewSize(500, 300))
+
+	dialog.ShowCustom("Transfer Details", "Close", scroll, s.window)
+}
+
+// ifEmpty returns fallback if s is empty, otherwise returns s.
+func ifEmpty(s, fallback string) string {
+	if s == "" {
+		return fallback
+	}
+	return s
 }
 
 // onCancelScan cancels the currently running scan.
@@ -500,6 +634,7 @@ func (s *appState) addTransfersPDFs(paths []string) {
 
 	if len(s.selectedPDF) == 0 {
 		s.selectedPDF = append([]string(nil), fresh...)
+		s.scanUpToDate = false // Files changed
 		s.updateSelectionStatus()
 		return
 	}
@@ -513,11 +648,13 @@ func (s *appState) addTransfersPDFs(paths []string) {
 	d := dialog.NewCustom("Add Transfer Files", "Cancel", msg, s.window)
 	appendBtn := widget.NewButton("Append", func() {
 		s.selectedPDF = append(s.selectedPDF, fresh...)
+		s.scanUpToDate = false // Files changed
 		s.updateSelectionStatus()
 		d.Hide()
 	})
 	replaceBtn := widget.NewButton("Replace all", func() {
 		s.selectedPDF = append([]string(nil), fresh...)
+		s.scanUpToDate = false // Files changed
 		s.pruneTransferCache()
 		s.refreshResultsFromCache()
 		s.updateSelectionStatus()
@@ -562,6 +699,7 @@ func (s *appState) onManageTransfers() {
 			return
 		}
 		s.selectedPDF = kept
+		s.scanUpToDate = false // Files changed
 		s.pruneTransferCache()
 		s.refreshResultsFromCache()
 		s.setResultStatus()
@@ -569,6 +707,7 @@ func (s *appState) onManageTransfers() {
 	})
 	removeAll := widget.NewButton("Remove all", func() {
 		s.selectedPDF = nil
+		s.scanUpToDate = false // Files changed
 		s.pruneTransferCache()
 		s.refreshResultsFromCache()
 		s.updateSelectionStatus()
@@ -629,16 +768,43 @@ func (s *appState) onClearStatementSelection() {
 
 func (s *appState) setStatement(path string) {
 	s.selectedStatement = path
+	s.scanUpToDate = false // EC changed
+	
+	// If currently viewing a report, switch back to transfers view
+	// (new EC data not loaded yet, so old report would be invalid)
+	if s.viewMode == "debits" || s.viewMode == "large" {
+		fyne.Do(func() {
+			s.viewMode = "transfers"
+			s.rebuildDisplayRows()
+			s.updateTableColumnWidths()
+			s.updateExportMenu()
+		})
+	}
+	
 	s.updateSelectionStatus()
 	s.loadStatementInfo(path)
+	s.loadStatementEntries(path)
 }
 
 func (s *appState) clearStatement() {
 	s.statementLoadID++
 	s.selectedStatement = ""
 	s.statementInfo = model.StatementInfo{}
+	s.statementEntries = nil
+	
+	// If currently viewing a report, switch back to transfers view and clear display
+	if s.viewMode == "debits" || s.viewMode == "large" {
+		fyne.Do(func() {
+			s.viewMode = "transfers"
+			s.rebuildDisplayRows() // Will rebuild based on transfers
+			s.updateTableColumnWidths()
+			s.updateExportMenu()
+		})
+	}
+	
 	s.updateSummaryLabel()
 	s.updateSelectionStatus()
+	s.updateReportButtons()
 }
 
 func (s *appState) loadStatementInfo(path string) {
@@ -659,6 +825,29 @@ func (s *appState) loadStatementInfo(path string) {
 			}
 			s.statementInfo = info
 			s.updateSummaryLabel()
+		})
+	}()
+}
+
+func (s *appState) loadStatementEntries(path string) {
+	// Use the current statementLoadID (already incremented by loadStatementInfo)
+	id := s.statementLoadID
+
+	go func() {
+		entries, _, err := statement.ScanFiles([]string{path})
+		fyne.Do(func() {
+			if id != s.statementLoadID || s.selectedStatement != path {
+				return
+			}
+			if err != nil {
+				logger.Error("Failed to read Estado de Cuenta entries", "path", path, "error", err)
+				s.statementEntries = nil
+				s.updateReportButtons()
+				return
+			}
+			s.statementEntries = entries
+			logger.Info("Estado de Cuenta entries loaded", "path", path, "count", len(entries))
+			s.updateReportButtons()
 		})
 	}()
 }
@@ -705,7 +894,10 @@ func (s *appState) updateScanButton() {
 	if s.scanMenuItem == nil {
 		return
 	}
-	if len(s.selectedPDF) > 0 && s.selectedStatement != "" {
+	// Enable scan only if:
+	// 1. Both EC and transfers are loaded, AND
+	// 2. Files have changed since last scan (scanUpToDate is false)
+	if len(s.selectedPDF) > 0 && s.selectedStatement != "" && !s.scanUpToDate {
 		s.scanMenuItem.Disabled = false
 		return
 	}
@@ -766,10 +958,49 @@ func (s *appState) uncachedPDF() []string {
 }
 
 func (s *appState) refreshResultsFromCache() {
+	logger.Info("refreshResultsFromCache called", "current_view", s.viewMode)
+
+	// Switch to transfers view when refreshing results (after scan)
+	shouldSwitchView := s.viewMode != "transfers"
+
+	// Do data processing first (not UI-related)
 	s.transfers = scan.Combine(s.selectedPDF, s.transferCache)
 	s.matchResult = match.Compare(s.transfers, s.statementEntries)
-	s.rebuildDisplayRows()
-	s.updateExportButtons()
+
+	logger.Info("Data processing complete", "should_switch", shouldSwitchView, "transfers_count", len(s.transfers))
+
+	// Then do all UI updates atomically on the UI thread
+	if shouldSwitchView {
+		logger.Info("Switching to transfers view")
+		fyne.Do(func() {
+			s.viewMode = "transfers"
+			logger.Info("View mode set, rebuilding rows first")
+			// CRITICAL: Rebuild rows FIRST so table structure updates to new column count
+			s.rebuildDisplayRows()
+			logger.Info("Rows rebuilt, now updating column widths")
+			// NOW it's safe to set column widths for the new structure
+			s.updateTableColumnWidths()
+			logger.Info("Columns updated, updating buttons")
+			s.updateExportButtons()
+			s.updateReportButtons()
+			logger.Info("Buttons updated, updating menu")
+			s.updateExportMenu()
+			logger.Info("View switch complete")
+		})
+	} else {
+		logger.Info("Staying in transfers view")
+		fyne.Do(func() {
+			s.rebuildDisplayRows()
+			s.updateExportButtons()
+			s.updateReportButtons()
+		})
+	}
+	
+	// Mark scan as up-to-date after successful refresh
+	s.scanUpToDate = true
+	s.updateScanButton()
+	
+	logger.Info("refreshResultsFromCache completed")
 }
 
 func (s *appState) storeScanResults(paths []string, found []model.Transfer) {
@@ -964,20 +1195,79 @@ func (s *appState) setResultStatus() {
 // if it was matched in the Estado de Cuenta file. Statement-only rows are
 // never shown.
 func (s *appState) rebuildDisplayRows() {
-	matchedIDs := s.matchResult.MatchedIDs()
+	logger.Info("rebuildDisplayRows called", "view_mode", s.viewMode)
+	switch s.viewMode {
+	case "debits":
+		// Show Estado de Cuenta entries with negative amounts
+		rows := make([]displayRow, 0)
+		for _, entry := range s.statementEntries {
+			amount := parseAmount(entry.Amount)
+			if amount < 0 {
+				entryCopy := entry // Create a copy to get a stable pointer
+				rows = append(rows, displayRow{
+					values:         entry.Values(),
+					sourcePath:     entry.SourcePDF,
+					matched:        false, // Not applicable for EC view
+					statementEntry: &entryCopy,
+				})
+			}
+		}
+		s.displayRows = rows
 
-	rows := make([]displayRow, 0, len(s.transfers))
-	for _, t := range s.transfers {
-		rows = append(rows, displayRow{
-			values:     t.Values(),
-			sourcePath: t.SourcePDF,
-			matched:    matchedIDs[strings.ToUpper(strings.TrimSpace(t.TransactionID))] && t.TransactionID != "",
-		})
+	case "large":
+		// Show Estado de Cuenta entries with amounts >= 15000
+		rows := make([]displayRow, 0)
+		logger.Info("Starting large transactions filter", "threshold", 15000)
+
+		// Debug: check first 10 entries
+		debugCount := 0
+		for _, entry := range s.statementEntries {
+			amount := parseAmount(entry.Amount)
+
+			// Log first 10 for debugging
+			if debugCount < 10 {
+				logger.Info("Checking entry",
+					"referencia", entry.Referencia,
+					"amount_string", entry.Amount,
+					"parsed_amount", amount,
+					"passes_filter", amount >= 15000)
+				debugCount++
+			}
+
+			if amount >= 15000 {
+				entryCopy := entry // Create a copy to get a stable pointer
+				rows = append(rows, displayRow{
+					values:         entry.Values(),
+					sourcePath:     entry.SourcePDF,
+					matched:        false,
+					statementEntry: &entryCopy,
+				})
+			}
+		}
+		logger.Info("Large transactions filtered", "total_entries", len(s.statementEntries), "filtered_count", len(rows))
+		s.displayRows = rows
+
+	default: // "transfers"
+		// Show transfer entries with match highlighting
+		matchedIDs := s.matchResult.MatchedIDs()
+		rows := make([]displayRow, 0, len(s.transfers))
+		for _, t := range s.transfers {
+			rows = append(rows, displayRow{
+				values:     t.Values(),
+				sourcePath: t.SourcePDF,
+				matched:    matchedIDs[strings.ToUpper(strings.TrimSpace(t.TransactionID))] && t.TransactionID != "",
+			})
+		}
+		s.displayRows = rows
 	}
-	s.displayRows = rows
+
+	logger.Info("Updating table after rebuild", "displayRows_count", len(s.displayRows), "table_nil", s.table == nil)
 	if s.table != nil {
 		s.table.hideBalloon()
 		s.table.Refresh()
+		logger.Info("Table refreshed successfully")
+	} else {
+		logger.Warn("Table is nil, skipping refresh")
 	}
 }
 
@@ -1001,6 +1291,45 @@ func (s *appState) updateExportButtons() {
 	}
 	s.exportCSVItem.Disabled = true
 	s.exportXLSXItem.Disabled = true
+}
+
+func (s *appState) updateReportButtons() {
+	if s.reportDebitsItem == nil || s.reportLargeItem == nil {
+		return
+	}
+	if len(s.statementEntries) > 0 {
+		s.reportDebitsItem.Disabled = false
+		s.reportLargeItem.Disabled = false
+		return
+	}
+	s.reportDebitsItem.Disabled = true
+	s.reportLargeItem.Disabled = true
+}
+
+func (s *appState) updateExportMenu() {
+	if s.exportMatchedItem == nil || s.exportTransfersItem == nil {
+		return
+	}
+
+	if s.viewMode == "debits" || s.viewMode == "large" {
+		// Reports View: Hide category selection, enable export buttons if data exists
+		s.exportMatchedItem.Disabled = true
+		s.exportTransfersItem.Disabled = true
+
+		// Enable export buttons if we have displayRows
+		hasData := len(s.displayRows) > 0
+		s.exportCSVItem.Disabled = !hasData
+		s.exportXLSXItem.Disabled = !hasData
+	} else {
+		// Transfers View: Show category selection, use normal export logic
+		s.exportMatchedItem.Disabled = false
+		s.exportTransfersItem.Disabled = false
+
+		// Enable export buttons based on transfers data
+		s.updateExportButtons()
+	}
+
+	s.window.MainMenu().Refresh()
 }
 
 func (s *appState) updateProgress(p scan.Progress) {
@@ -1036,6 +1365,13 @@ func (s *appState) exportRows() []model.Transfer {
 }
 
 func (s *appState) onExportCSV() {
+	// Check if we're in report view
+	if s.viewMode == "debits" || s.viewMode == "large" {
+		s.exportReportCSV()
+		return
+	}
+
+	// Export transfer data
 	rows := s.exportRows()
 	d := dialog.NewFileSave(func(writer fyne.URIWriteCloser, err error) {
 		if err != nil || writer == nil {
@@ -1054,6 +1390,13 @@ func (s *appState) onExportCSV() {
 }
 
 func (s *appState) onExportXLSX() {
+	// Check if we're in report view
+	if s.viewMode == "debits" || s.viewMode == "large" {
+		s.exportReportXLSX()
+		return
+	}
+
+	// Export transfer data
 	rows := s.exportRows()
 	d := dialog.NewFileSave(func(writer fyne.URIWriteCloser, err error) {
 		if err != nil || writer == nil {
@@ -1079,4 +1422,174 @@ func defaultExportName(category string) string {
 		return "transfers_only"
 	}
 	return "export"
+}
+
+// parseAmount converts an Amount string to float64 for numeric comparison.
+// Handles two formats:
+// - Spanish format: "4.137.763,62" (dots as thousand separators, comma as decimal)
+// - Standard format: "800.00" or "39000.00" (dot as decimal, no thousand separators or comma)
+func parseAmount(amountStr string) float64 {
+	// Detect format by checking for comma
+	if strings.Contains(amountStr, ",") {
+		// Spanish format: "4.137.763,62"
+		// Remove thousand separators (dots) and replace comma with dot
+		cleaned := strings.ReplaceAll(amountStr, ".", "")
+		cleaned = strings.ReplaceAll(cleaned, ",", ".")
+		amount, err := strconv.ParseFloat(cleaned, 64)
+		if err != nil {
+			return 0
+		}
+		return amount
+	} else {
+		// Standard format: "800.00" or "39000.00"
+		// Just parse directly (dot is already decimal separator)
+		amount, err := strconv.ParseFloat(amountStr, 64)
+		if err != nil {
+			return 0
+		}
+		return amount
+	}
+}
+
+// onReportDebits switches to debits view (negative Movimiento).
+func (s *appState) onReportDebits() {
+	if len(s.statementEntries) == 0 {
+		dialog.ShowInformation("No Data",
+			"Load an \"Estado de Cuenta\" file first.", s.window)
+		return
+	}
+
+	fyne.Do(func() {
+		s.viewMode = "debits"
+		// CRITICAL: Rebuild rows FIRST to update table structure, THEN set column widths
+		s.rebuildDisplayRows()
+		s.updateTableColumnWidths()
+		s.updateExportMenu()
+		s.statusLabel.SetText("Showing Estado de Cuenta debits (Movimiento < 0)")
+	})
+}
+
+// onReportLargeTransactions switches to large transactions view (>= 15000).
+func (s *appState) onReportLargeTransactions() {
+	if len(s.statementEntries) == 0 {
+		dialog.ShowInformation("No Data",
+			"Load an \"Estado de Cuenta\" file first.", s.window)
+		return
+	}
+
+	fyne.Do(func() {
+		s.viewMode = "large"
+		// CRITICAL: Rebuild rows FIRST to update table structure, THEN set column widths
+		s.rebuildDisplayRows()
+		s.updateTableColumnWidths()
+		s.updateExportMenu()
+		s.statusLabel.SetText("Showing Estado de Cuenta large transactions (>= $15,000)")
+	})
+}
+
+// onShowTransfers switches back to transfers view.
+func (s *appState) onShowTransfers() {
+	fyne.Do(func() {
+		s.viewMode = "transfers"
+		// CRITICAL: Rebuild rows FIRST to update table structure, THEN set column widths
+		s.rebuildDisplayRows()
+		s.updateTableColumnWidths()
+		s.updateExportMenu()
+		s.setResultStatus()
+	})
+}
+
+// updateTableColumnWidths updates column widths based on current view mode
+func (s *appState) updateTableColumnWidths() {
+	logger.Info("updateTableColumnWidths called", "view_mode", s.viewMode, "table_nil", s.table == nil)
+	if s.table == nil {
+		logger.Warn("Table is nil, skipping column width update")
+		return
+	}
+
+	if s.viewMode == "debits" || s.viewMode == "large" {
+		// Estado de Cuenta columns - match Transfers view proportions
+		logger.Info("Setting EC column widths")
+		s.table.SetColumnWidth(0, 200) // Referencia
+		s.table.SetColumnWidth(1, 100) // Observaciones (date display)
+		s.table.SetColumnWidth(2, 95)  // Amount
+		s.table.SetColumnWidth(3, 220) // Source PDF (match Transfers view width)
+		s.table.SetColumnWidth(4, 60)  // Page
+		// Total: 675px (narrower than Transfers to prevent EC info overlap)
+	} else {
+		// Transfer columns
+		logger.Info("Setting Transfer column widths")
+		widths := model.ColumnWidths()
+		for i, w := range widths {
+			s.table.SetColumnWidth(i, w)
+		}
+	}
+	logger.Info("Column widths updated successfully")
+}
+
+// exportReportCSV exports the current report view to CSV
+func (s *appState) exportReportCSV() {
+	entries := s.getCurrentReportEntries()
+	d := dialog.NewFileSave(func(writer fyne.URIWriteCloser, err error) {
+		if err != nil || writer == nil {
+			return
+		}
+		path := writer.URI().Path()
+		writer.Close()
+		if err := export.WriteCSV(path, model.StatementHeaders(), entries); err != nil {
+			dialog.ShowError(err, s.window)
+			return
+		}
+		dialog.ShowInformation("Exported", "Saved "+path, s.window)
+	}, s.window)
+	filename := "debits.csv"
+	if s.viewMode == "large" {
+		filename = "large_transactions.csv"
+	}
+	d.SetFileName(filename)
+	d.Show()
+}
+
+// exportReportXLSX exports the current report view to XLSX
+func (s *appState) exportReportXLSX() {
+	entries := s.getCurrentReportEntries()
+	d := dialog.NewFileSave(func(writer fyne.URIWriteCloser, err error) {
+		if err != nil || writer == nil {
+			return
+		}
+		path := writer.URI().Path()
+		writer.Close()
+		if err := export.WriteXLSX(path, model.StatementHeaders(), entries); err != nil {
+			dialog.ShowError(err, s.window)
+			return
+		}
+		dialog.ShowInformation("Exported", "Saved "+path, s.window)
+	}, s.window)
+	filename := "debits.xlsx"
+	if s.viewMode == "large" {
+		filename = "large_transactions.xlsx"
+	}
+	d.SetFileName(filename)
+	d.Show()
+}
+
+// getCurrentReportEntries returns the filtered StatementEntry list for the current report view
+func (s *appState) getCurrentReportEntries() []model.StatementEntry {
+	var filtered []model.StatementEntry
+
+	if s.viewMode == "debits" {
+		for _, entry := range s.statementEntries {
+			if parseAmount(entry.Amount) < 0 {
+				filtered = append(filtered, entry)
+			}
+		}
+	} else if s.viewMode == "large" {
+		for _, entry := range s.statementEntries {
+			if parseAmount(entry.Amount) >= 15000 {
+				filtered = append(filtered, entry)
+			}
+		}
+	}
+
+	return filtered
 }

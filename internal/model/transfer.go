@@ -44,8 +44,18 @@ func Headers() []string {
 const ColumnSourcePDF = 5
 
 // ColumnWidths returns a UI table width for each Headers() column.
+// Optimized for typical data: dates, phone numbers, account numbers, amounts, transaction IDs, and filenames
 func ColumnWidths() []float32 {
-	return []float32{90, 120, 170, 90, 160, 200, 70, 70}
+	return []float32{
+		85,  // Date: "10/08/2026" (10 chars)
+		110, // Phone: phone numbers or empty
+		175, // Account: "0525045000146818" (16-20 digits)
+		105, // Amount: "4.137.763,62" or "39000.00" (10-12 chars)
+		165, // Transaction ID: "MM604WJGJFV987" (14-20 chars)
+		220, // Source PDF: filename (can be long)
+		60,  // PageTr: page numbers like "17"
+		60,  // PageEC: page numbers like "18"
+	}
 }
 
 // Values returns the row values corresponding to Headers, in order.

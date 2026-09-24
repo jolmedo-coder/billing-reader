@@ -198,11 +198,12 @@ func ParseText(text, sourcePDF string) []model.StatementEntry {
 		}
 
 		entries = append(entries, model.StatementEntry{
-			Referencia: code,
-			Date:       date,
-			Amount:     amountMatch[1], // Already in correct format (e.g., "39000.00")
-			SourcePDF:  sourcePDF,
-			SourcePage: pageOf(start),
+			Referencia:    code,
+			Date:          date,
+			Amount:        amountMatch[1], // Already in correct format (e.g., "39000.00")
+			Observaciones: strings.TrimSpace(window), // Store full text from Observaciones column
+			SourcePDF:     sourcePDF,
+			SourcePage:    pageOf(start),
 		})
 	}
 	return entries

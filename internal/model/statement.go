@@ -44,24 +44,27 @@ func dash(s string) string {
 // present — some row shapes don't include one), and the amount shown in
 // the Movimientos column.
 type StatementEntry struct {
-	Referencia string
-	Date       string // VENCTO date, dd/mm/yyyy; may be empty
-	Amount     string
-	SourcePDF  string
-	SourcePage int
+	Referencia    string
+	Date          string // VENCTO date, dd/mm/yyyy; may be empty
+	Amount        string
+	Observaciones string // Full text from Observaciones column (between anchors)
+	SourcePDF     string
+	SourcePage    int
 }
 
 // StatementHeaders returns the column titles used for table display and
 // export, in the same order as StatementEntry.Values.
 func StatementHeaders() []string {
-	return []string{"Referencia", "VENCTO Date", "Amount", "Source PDF", "Page"}
+	return []string{"Referencia", "Observaciones", "Amount", "Source PDF", "Page"}
 }
 
 // Values returns the row values corresponding to StatementHeaders, in order.
+// Note: For "Observaciones" column, returns only the date for table display.
+// The full Observaciones text is available in entry.Observaciones field.
 func (e StatementEntry) Values() []string {
 	return []string{
 		e.Referencia,
-		e.Date,
+		e.Date, // Shows date in table; full Observaciones text shown in detail dialog
 		e.Amount,
 		e.SourcePDF,
 		strconv.Itoa(e.SourcePage),
