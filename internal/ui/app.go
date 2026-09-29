@@ -16,12 +16,14 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jolmedo/billing-reader/internal/assets"
 	"github.com/jolmedo/billing-reader/internal/export"
 	"github.com/jolmedo/billing-reader/internal/logger"
 	"github.com/jolmedo/billing-reader/internal/match"
@@ -51,10 +53,12 @@ func Run() {
 		"worker_count", workerCount)
 
 	a := app.NewWithID("com.jolmedo.billingreader")
+	a.SetIcon(assets.Logo)
 	if runtime.GOOS == "windows" {
 		a.Settings().SetTheme(theme.DarkTheme())
 	}
 	w := a.NewWindow("TransferMatcher")
+	w.SetIcon(assets.Logo)
 	w.Resize(fyne.NewSize(1400, 700))
 
 	state := &appState{
@@ -74,9 +78,9 @@ func Run() {
 // if it was matched in the Estado de Cuenta file.
 type displayRow struct {
 	values         []string
-	sourcePath     string                  // full path; the Source PDF column shows only the basename
+	sourcePath     string // full path; the Source PDF column shows only the basename
 	matched        bool
-	statementEntry *model.StatementEntry   // for Reports view - stores full entry with Observaciones
+	statementEntry *model.StatementEntry // for Reports view - stores full entry with Observaciones
 }
 
 type appState struct {
@@ -299,7 +303,13 @@ func (s *appState) onAbout() {
 			"Year: 2026")
 	content.Alignment = fyne.TextAlignCenter
 
-	dialog.ShowCustom("About TransferMatcher", "Close", content, s.window)
+	logo := canvas.NewImageFromResource(assets.Logo)
+	logo.FillMode = canvas.ImageFillContain
+	logo.SetMinSize(fyne.NewSize(180, 180))
+
+	dialog.ShowCustom("About TransferMatcher", "Close",
+		container.NewVBox(container.NewCenter(logo), content),
+		s.window)
 }
 
 // showEntryDetails displays a dialog with full details for an Estado de Cuenta entry.
@@ -769,7 +779,7 @@ func (s *appState) onClearStatementSelection() {
 func (s *appState) setStatement(path string) {
 	s.selectedStatement = path
 	s.scanUpToDate = false // EC changed
-	
+
 	// If currently viewing a report, switch back to transfers view
 	// (new EC data not loaded yet, so old report would be invalid)
 	if s.viewMode == "debits" || s.viewMode == "large" {
@@ -780,7 +790,7 @@ func (s *appState) setStatement(path string) {
 			s.updateExportMenu()
 		})
 	}
-	
+
 	s.updateSelectionStatus()
 	s.loadStatementInfo(path)
 	s.loadStatementEntries(path)
@@ -791,7 +801,7 @@ func (s *appState) clearStatement() {
 	s.selectedStatement = ""
 	s.statementInfo = model.StatementInfo{}
 	s.statementEntries = nil
-	
+
 	// If currently viewing a report, switch back to transfers view and clear display
 	if s.viewMode == "debits" || s.viewMode == "large" {
 		fyne.Do(func() {
@@ -801,7 +811,7 @@ func (s *appState) clearStatement() {
 			s.updateExportMenu()
 		})
 	}
-	
+
 	s.updateSummaryLabel()
 	s.updateSelectionStatus()
 	s.updateReportButtons()
@@ -995,11 +1005,11 @@ func (s *appState) refreshResultsFromCache() {
 			s.updateReportButtons()
 		})
 	}
-	
+
 	// Mark scan as up-to-date after successful refresh
 	s.scanUpToDate = true
 	s.updateScanButton()
-	
+
 	logger.Info("refreshResultsFromCache completed")
 }
 
