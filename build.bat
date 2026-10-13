@@ -32,6 +32,12 @@ go build ^
 if %errorlevel% equ 0 (
     echo Build successful: TransferMatcher.exe
     echo.
+    echo Creating desktop shortcut...
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\create-desktop-shortcut.ps1" -ExePath "%CD%\TransferMatcher.exe"
+    if errorlevel 1 (
+        echo Warning: desktop shortcut was not created. You can run scripts\create-desktop-shortcut.ps1 later.
+    )
+    echo.
     echo Run with: TransferMatcher.exe
 ) else (
     echo Build failed

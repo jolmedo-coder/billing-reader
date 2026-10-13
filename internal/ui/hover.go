@@ -24,10 +24,13 @@ func newTipTable(s *appState) *tipTable {
 	t := &tipTable{state: s}
 	t.ExtendBaseWidget(t)
 
-	headers := model.Headers()
-	widths := model.ColumnWidths()
-
 	t.Length = func() (int, int) {
+		var headers []string
+		if s.viewMode == "debits" || s.viewMode == "large" {
+			headers = model.StatementHeaders()
+		} else {
+			headers = model.Headers()
+		}
 		return len(s.displayRows) + 1, len(headers)
 	}
 	t.CreateCell = func() fyne.CanvasObject {
@@ -37,6 +40,15 @@ func newTipTable(s *appState) *tipTable {
 	}
 	t.UpdateCell = func(id widget.TableCellID, obj fyne.CanvasObject) {
 		label := obj.(*widget.Label)
+
+		// Determine headers based on view mode
+		var headers []string
+		if s.viewMode == "debits" || s.viewMode == "large" {
+			headers = model.StatementHeaders()
+		} else {
+			headers = model.Headers()
+		}
+
 		if id.Row == 0 {
 			label.TextStyle = fyne.TextStyle{Bold: true}
 			label.Importance = widget.MediumImportance
@@ -57,9 +69,45 @@ func newTipTable(s *appState) *tipTable {
 		t.lastID = id
 		t.syncBalloon()
 	}
-	for i, w := range widths {
-		t.SetColumnWidth(i, w)
+
+	// Note: In Fyne v2, columns are resizable by default.
+	// SetColumnWidth provides initial sizing but columns can still be resized by the user.
+	// Set initial column widths based on view mode
+	if s.viewMode == "debits" || s.viewMode == "large" {
+		// Estado de Cuenta columns - optimized for statement data
+		t.SetColumnWidth(0, 165) // Referencia: transaction codes like "MM604WJGJFV987" (14-20 chars)
+		t.SetColumnWidth(1, 95)  // VENCTO Date: "dd/mm/yyyy" (10 chars)
+		t.SetColumnWidth(2, 110) // Amount: "4.137.763,62" or "39000.00" (10-12 chars)
+		t.SetColumnWidth(3, 220) // Source PDF: filename (can be long)
+		t.SetColumnWidth(4, 20)  // Page: page numbers
+	} else {
+		// Transfer columns
+		widths := model.ColumnWidths()
+		for i, w := range widths {
+			t.SetColumnWidth(i, w)
+		}
 	}
+
+	// Add click-to-view-details functionality
+	t.OnSelected = func(id widget.TableCellID) {
+		if id.Row == 0 {
+			return // Ignore header row clicks
+		}
+
+		// Show details based on current view mode
+		if s.viewMode == "debits" || s.viewMode == "large" {
+			// Reports view - show Estado de Cuenta entry details
+			if id.Row-1 < len(s.displayRows) && s.displayRows[id.Row-1].statementEntry != nil {
+				s.showEntryDetails(*s.displayRows[id.Row-1].statementEntry)
+			}
+		} else {
+			// Transfers view - show transfer details
+			if id.Row-1 < len(s.transfers) {
+				s.showTransferDetails(s.transfers[id.Row-1])
+			}
+		}
+	}
+
 	return t
 }
 

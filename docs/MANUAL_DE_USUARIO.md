@@ -167,6 +167,37 @@ Elija la ruta en el diálogo de guardar. Los nombres por defecto son
 `matched.csv` / `matched.xlsx` y `transfers_only.csv` /
 `transfers_only.xlsx`.
 
+## Reportes
+
+TransferMatcher incluye reportes integrados para analizar los datos del
+**Estado de Cuenta**. Los reportes están disponibles en el menú **Reports**
+y funcionan solo cuando se ha cargado un archivo de Estado de Cuenta.
+
+### Reportes Disponibles
+
+**Debits (Movimiento < 0)**
+- Muestra todas las entradas del Estado de Cuenta con montos negativos (débitos/pagos salientes)
+- Muestra la Referencia, fecha VENCTO, Monto, PDF fuente y Página
+- Útil para revisar todas las transacciones salientes
+
+**Large Transactions (>= $15,000)**
+- Muestra todas las entradas del Estado de Cuenta con montos de $15,000 o más
+- Ayuda a identificar transacciones significativas rápidamente
+- Mismo formato de columnas que el reporte de Débitos
+
+### Uso de Reportes
+
+1. Cargue un archivo de Estado de Cuenta usando **Estado de Cuenta → Add/Replace...**
+2. Seleccione **Reports** en la barra de menú
+3. Haga clic en **Debits (Movimiento < 0)** o **Large Transactions (>= $15,000)**
+4. Un diálogo muestra los resultados filtrados en una tabla con un resumen de cantidad
+
+**Importante:** Los reportes muestran datos del Estado de Cuenta actualmente cargado.
+Si carga un archivo diferente de Estado de Cuenta, los reportes reflejarán automáticamente
+los nuevos datos la próxima vez que los ejecute.
+
+Si no hay ningún Estado de Cuenta cargado, la aplicación le pedirá que cargue uno primero.
+
 ## Flujo de trabajo habitual
 
 1. Añada uno o más PDF de transferencias (añadir o sustituir según

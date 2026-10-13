@@ -163,7 +163,13 @@ build.bat
 .\TransferMatcher.exe
 ```
 
-This information is displayed in **Help → About TransferMatcher**.
+This information is displayed in **Help → About TransferMatcher**, under the app logo. The same logo is the window icon (top-left of the title bar) on Linux and Windows.
+
+`build.bat` also creates a **TransferMatcher** shortcut on the Windows desktop, pointing at the `TransferMatcher.exe` just built. Double-click that shortcut to open the app. The shortcut uses the icon embedded in the `.exe` (`cmd/billing-reader/rsrc_windows_amd64.syso`, generated from `tm-logo.png`). The Windows executable is a windowed app, so double-clicking it does not open a console; scan logs are still written next to the executable. If you move the executable, run the script again from the project folder:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\create-desktop-shortcut.ps1 -ExePath .\TransferMatcher.exe
+```
 
 The first build downloads Go modules and needs internet. If `go build`
 cannot find `gcc` or `pkg-config`, that terminal does not see

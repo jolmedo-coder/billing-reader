@@ -20,7 +20,7 @@ echo ""
 # Build with version information
 echo "🔨 Building TransferMatcher..."
 
-go build \
+~/go/bin/go build \
   -ldflags="-X 'github.com/jolmedo/billing-reader/internal/version.Version=${GIT_TAG}' \
             -X 'github.com/jolmedo/billing-reader/internal/version.GitCommit=${GIT_COMMIT}' \
             -X 'github.com/jolmedo/billing-reader/internal/version.GitBranch=${GIT_BRANCH}' \

@@ -163,6 +163,37 @@ Choose a destination path in the save dialog. The default names are
 `matched.csv` / `matched.xlsx` and `transfers_only.csv` /
 `transfers_only.xlsx`.
 
+## Reports
+
+TransferMatcher includes built-in reports to analyze **Estado de Cuenta** data.
+Reports are available in the **Reports** menu and work only when an Estado de
+Cuenta file is loaded.
+
+### Available Reports
+
+**Debits (Movimiento < 0)**
+- Shows all Estado de Cuenta entries with negative amounts (debits/outgoing payments)
+- Displays the Referencia, VENCTO date, Amount, Source PDF, and Page
+- Useful for reviewing all outgoing transactions
+
+**Large Transactions (>= $15,000)**
+- Shows all Estado de Cuenta entries with amounts of $15,000 or more
+- Helps identify significant transactions quickly
+- Same column format as the Debits report
+
+### Using Reports
+
+1. Load an Estado de Cuenta file using **Estado de Cuenta → Add/Replace...**
+2. Select **Reports** from the menu bar
+3. Click **Debits (Movimiento < 0)** or **Large Transactions (>= $15,000)**
+4. A dialog shows the filtered results in a table with a count summary
+
+**Important:** Reports display data from the currently loaded Estado de Cuenta.
+If you load a different Estado de Cuenta file, the reports will automatically
+reflect the new data the next time you run them.
+
+If no Estado de Cuenta is loaded, the app will prompt you to load one first.
+
 ## Typical workflow
 
 1. Add one or more Transfers PDFs (append or replace as needed).
